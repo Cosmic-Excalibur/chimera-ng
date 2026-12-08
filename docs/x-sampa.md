@@ -43,18 +43,53 @@ unit cases: `tests/xsampa.test.ts`.
 | `ni25 hAu212` | `ni25 hɑu212` |
 | `(ni25 hAu212)51` | `(ni25 hɑu212)51` |
 | `(ni25 hAu212)51*1.2` | `(ni25 hɑu212)51*1.2` |
-| `(s\\`51 pA55)51` | `(ʂ51 pɑ55)51` |
+| ``(s\`2^51 pA55)51`` | `(ʂʅ51 pɑ55)51` |
 
 - Tone digits are trailing `[1-9]+` per syllable and are copied unchanged.
 - Group annotations after `)` — tone digits, `*1.2`, `@1.2`, `×0.8`, superscript tone values —
   are copied unchanged.
 - The syllable body is converted with the X-SAMPA table above. `hAu` becomes `hɑu`; `A` is ɑ.
 - The Chinese parser then applies tones, groups, speed and the group-tone override as usual.
-- **Digit vowels are ambiguous with tone digits.** A syllable `1` with no tone is X-SAMPA ɨ; a
-  syllable `15` is read as ɨ + tone 5; `155` is ɨ + tone 55. If a digit vowel needs a tone and the
-  split would be ambiguous, write the IPA letter instead (for example `ɨ55`).
 - The X-SAMPA checkbox is for the **IPA body only**; the tone values are still the Chinese mode's
   five-level digits.
+
+## Chinese extensions for 舌尖元音 and 日母
+
+The 1995 X-SAMPA table has no `ɿ`, `ʅ` or `ȵ`. The Chinese mode adds three unambiguous spellings;
+`^` is the extension marker, so they cannot be confused with tone digits:
+
+| IPA | X-SAMPA | Name |
+|---|---|---|
+| `ɿ` | `1^` | apical dental vowel (zi/ci/si) |
+| `ʅ` | `2^` | apical retroflex vowel (zhi/chi/shi/ri) |
+| `ȵ` | `n^` | alveolo-palatal nasal (日母) |
+
+Examples:
+
+| IPA | X-SAMPA |
+|---|---|
+| `ʂʅ51` | ``s\`2^51`` |
+| `ȵi25` | `n^i25` |
+| `ɿ55` | `1^55` |
+| `tsɿ55` | `ts1^55` |
+
+`1` and `2` without `^` remain the standard X-SAMPA ɨ and ø. For ɨ/ø in the Chinese mode, write the
+IPA letters (or the standard `1`/`2`); the converter leaves them as ɨ/ø. This keeps the Chinese
+apical vowels distinct from the standard central vowels.
+
+## Bidirectional conversion
+
+The checkbox is not a one-way view:
+
+- **Checking it** converts the current IPA body to X-SAMPA (`ipaChineseToXsampa`), so
+  `ni25 hɑu212` becomes `ni25 hAu212`.
+- **Unchecking it** converts the X-SAMPA body back to IPA (`xsampaChineseToIpa`), so
+  `ni25 hAu212` returns to `ni25 hɑu212`.
+- Tone digits and group annotations are copied in both directions.
+- The same conversion runs when leaving the Chinese mode or turning on `Text is IPA`, so the box
+  never holds one encoding while the planner reads the other.
+- The general (non-Chinese) `ipaToXsampa` is also available in `src/ui/xsampa.ts` for tests and
+  other callers.
 
 ## UI behaviour
 

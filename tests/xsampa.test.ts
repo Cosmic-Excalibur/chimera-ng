@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { xsampaChineseToIpa, xsampaToIpa } from "../src/ui/xsampa.ts";
+import { ipaChineseToXsampa, ipaToXsampa, xsampaChineseToIpa, xsampaToIpa } from "../src/ui/xsampa.ts";
 
 describe("X-SAMPA", () => {
   test("common words and affricates", () => {
@@ -44,7 +44,24 @@ describe("X-SAMPA", () => {
     expect(xsampaChineseToIpa("ni25 hAu212")).toBe("ni25 hɑu212");
     expect(xsampaChineseToIpa("(ni25 hAu212)51")).toBe("(ni25 hɑu212)51");
     expect(xsampaChineseToIpa("(ni25 hAu212)51*1.2")).toBe("(ni25 hɑu212)51*1.2");
-    expect(xsampaChineseToIpa("(s\\`51 pA55)51")).toBe("(ʂ51 pɑ55)51");
+    expect(xsampaChineseToIpa("(s\\`2^51 pA55)51")).toBe("(ʂʅ51 pɑ55)51");
+  });
+
+  test("Chinese IPA and X-SAMPA round-trip both ways", () => {
+    expect(ipaChineseToXsampa("ni25 hɑu212")).toBe("ni25 hAu212");
+    expect(xsampaChineseToIpa("ni25 hAu212")).toBe("ni25 hɑu212");
+    expect(ipaChineseToXsampa("ʂʅ51")).toBe("s\\`2^51");
+    expect(xsampaChineseToIpa("s\\`2^51")).toBe("ʂʅ51");
+    expect(ipaChineseToXsampa("ȵi25")).toBe("n^i25");
+    expect(xsampaChineseToIpa("n^i25")).toBe("ȵi25");
+    expect(ipaChineseToXsampa("ɿ55")).toBe("1^55");
+    expect(xsampaChineseToIpa("1^55")).toBe("ɿ55");
+    expect(ipaChineseToXsampa("(ni25 hɑu212)51")).toBe("(ni25 hAu212)51");
+  });
+
+  test("general IPA to X-SAMPA", () => {
+    expect(ipaToXsampa("ˈhɛloʊ")).toBe('"hEloU');
+    expect(ipaToXsampa("ȵi")).toBe("n^i");
   });
 
   test("clicks", () => {

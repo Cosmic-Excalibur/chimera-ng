@@ -24,7 +24,7 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["F", "ɱ"], ["v\\", "ʋ"], ["P", "ʋ"], ["W", "ʍ"], ["w", "w"], ["H", "ɥ"],
   ["f", "f"], ["v", "v"],
   ["T", "θ"], ["D", "ð"],
-  ["t", "t"], ["d", "d"], ["n", "n"], ["s", "s"], ["z", "z"],
+  ["t", "t"], ["d", "d"], ["n", "n"], ["n^", "ȵ"], ["s", "s"], ["z", "z"],
   ["r", "r"], ["4", "ɾ"], ["l", "l"], ["l\\", "ɺ"], ["d_<", "ɗ"],
   ["L", "ʎ"], ["L\\", "ʟ"],
   ["t\\`", "ʈ"], ["d\\`", "ɖ"], ["n\\`", "ɳ"], ["s\\`", "ʂ"], ["z\\`", "ʐ"],
@@ -50,7 +50,7 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["@", "ə"], ["@\\", "ɘ"], ["@\\`", "ɚ"],
   ["3", "ɜ"], ["3\\", "ɞ"], ["3\\`", "ɝ"],
   ["V", "ʌ"], ["6", "ɐ"], ["7", "ɤ"], ["8", "ɵ"], ["M", "ɯ"],
-  ["1", "ɨ"], ["}", "ʉ"], ["Q", "ɒ"],
+  ["1", "ɨ"], ["1^", "ɿ"], ["2^", "ʅ"], ["}", "ʉ"], ["Q", "ɒ"],
   // ---- diacritics: articulation ----
   ["_N", "̼"], ["_d", "̪"], ["_a", "̺"], ["_m", "̻"],
   ["_+", "̟"], ["_-", "̠"], ["_r", "̝"], ["_o", "̞"],
@@ -103,21 +103,62 @@ function isToneBoundary(ch: string): boolean {
   return BOUNDARY.test(ch);
 }
 
-/** Split the trailing Chinese tone digits from one X-SAMPA syllable. The base must keep at
- * least one character, so `1` (ɨ) stays a vowel and `15` is ɨ + tone 5; `55` is ɫ + tone 5. */
+/** Split the trailing Chinese tone digits from one syllable. The base must keep at least one
+ * character; `1`/`2` are the standard X-SAMPA ɨ/ø, while the Chinese apical vowels are `1^`/`2^`. */
 function splitChineseTone(token: string): [string, string] {
   const m = /^(.+?)([1-9]+)$/.exec(token);
   return m ? [m[1], m[2]] : [token, ""];
 }
 
-/**
- * X-SAMPA for the Chinese tone-IPA mode: convert the syllable bodies, but keep the tone digits
- * and the group annotations (`)51`, `)*1.2`, `)@1.2`, `)×0.8`) exactly as written.
- *
- * The Chinese tone syntax has no separator between IPA and tone, so a digit vowel such as X-SAMPA
- * `1` must be written as the IPA `ɨ` if it needs a tone (otherwise `15` is read as ɨ + tone 5).
- */
-export function xsampaChineseToIpa(input: string): string {
+/** Inverse of the X-SAMPA table, choosing the shortest spelling for duplicate IPA symbols. */
+const IPA_TO_XSAMPA = new Map<string, string>();
+for (const [x, ipa] of [...TABLE].sort((a, b) => a[0].length - b[0].length)) {
+  if (ipa.length > 0 && !IPA_TO_XSAMPA.has(ipa)) IPA_TO_XSAMPA.set(ipa, x);
+}
+
+const IPA_XSAMPA_KEYS = [...IPA_TO_XSAMPA.keys()].sort((a, b) => b.length - a.length);
+
+/** Chinese extensions that the 1995 X-SAMPA table does not contain:
+ * `1^` = ɿ (apical dental vowel), `2^` = ʅ (apical retroflex vowel), `n^` = ȵ (日母). */
+const IPA_CHINESE_TO_XSAMPA = new Map(IPA_TO_XSAMPA);
+IPA_CHINESE_TO_XSAMPA.set("ɿ", "1^");
+IPA_CHINESE_TO_XSAMPA.set("ʅ", "2^");
+IPA_CHINESE_TO_XSAMPA.set("ȵ", "n^");
+const IPA_CHINESE_KEYS = [...IPA_CHINESE_TO_XSAMPA.keys()].sort((a, b) => b.length - a.length);
+
+function applyMap(input: string, map: ReadonlyMap<string, string>, keys: string[]): string {
+  let out = "";
+  for (let i = 0; i < input.length; ) {
+    const key = keys.find((k) => input.startsWith(k, i));
+    if (key) {
+      out += map.get(key) ?? key;
+      i += key.length;
+    } else {
+      out += input[i];
+      i++;
+    }
+  }
+  return out;
+}
+
+/** Convert IPA to X-SAMPA (general; uses the standard values, no Chinese `1^`/`2^`). */
+export function ipaToXsampa(input: string): string {
+  return applyMap(input, IPA_TO_XSAMPA, IPA_XSAMPA_KEYS);
+}
+
+/** Convert the IPA body for the Chinese mode, including the `1^`/`2^`/`n^` extensions. */
+function ipaChineseBaseToXsampa(base: string): string {
+  return applyMap(base, IPA_CHINESE_TO_XSAMPA, IPA_CHINESE_KEYS);
+}
+
+/** Convert one X-SAMPA body for the Chinese mode: standard X-SAMPA plus `1^`/`2^`/`n^`. */
+function xsampaChineseBaseToIpa(base: string): string {
+  return xsampaToIpa(base);
+}
+
+/** Convert the syllable bodies of a Chinese tone-IPA string, preserving tone digits and group
+ * annotations (`)51`, `)*1.2`, `)@1.2`, `)×0.8`). */
+function convertChineseBodies(input: string, convertBase: (base: string) => string): string {
   let out = "";
   for (let i = 0; i < input.length; ) {
     const ch = input[i];
@@ -143,8 +184,18 @@ export function xsampaChineseToIpa(input: string): string {
     while (j < input.length && !isToneBoundary(input[j]) && input[j] !== ")") j++;
     const token = input.slice(i, j);
     const [base, tone] = splitChineseTone(token);
-    out += xsampaToIpa(base) + tone;
+    out += convertBase(base) + tone;
     i = j;
   }
   return out;
+}
+
+/** X-SAMPA → Chinese IPA (tone digits and groups untouched). */
+export function xsampaChineseToIpa(input: string): string {
+  return convertChineseBodies(input, xsampaChineseBaseToIpa);
+}
+
+/** Chinese IPA → X-SAMPA (tone digits and groups untouched). */
+export function ipaChineseToXsampa(input: string): string {
+  return convertChineseBodies(input, ipaChineseBaseToXsampa);
 }

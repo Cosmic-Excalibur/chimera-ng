@@ -43,7 +43,8 @@ for tests and the `chimera` CLI.
   (EN/TR/FI), IPA, or Chinese tone-IPA (Chao five-level tone values), turned into gestures and
   prosody, with the gestural score and a consonant chart on screen. The Chinese mode has an
   optional **X-SAMPA** checkbox for ASCII input of the IPA body; while it is on the textarea uses
-  a code font and the tone values/groups stay as written. A round link button copies the current
+  a code font and the tone values/groups stay as written. The Chinese X-SAMPA extensions are
+  `ɿ = 1^`, `ʅ = 2^`, `ȵ = n^`; toggling the box converts IPA to X-SAMPA and back. A round link button copies the current
   tab as a URL; Speak can also record its audio. X-SAMPA details:
   [docs/x-sampa.md](docs/x-sampa.md).
   In IPA mode a notice under the box lists the symbols and marks the voice doesn't say

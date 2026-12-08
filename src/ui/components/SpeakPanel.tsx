@@ -17,7 +17,7 @@ import { V } from "../colors.ts";
 import { engine } from "../../audio/AudioEngine.ts";
 import { inPlugin } from "../../audio/pluginBridge.ts";
 import { canRecordAudio, AudioClip } from "../../audio/recordAudio.ts";
-import { xsampaChineseToIpa } from "../xsampa.ts";
+import { ipaChineseToXsampa, xsampaChineseToIpa } from "../xsampa.ts";
 
 // IPA pulmonic consonant chart (rows = manner, columns = place); empty cells are null
 const PLACES = ["Bilabial", "Labiodental", "Dental", "Alveolar", "Postalveolar", "Retroflex", "Palatal", "Velar", "Uvular", "Pharyngeal", "Glottal"];
@@ -168,7 +168,7 @@ export function SpeakRight() {
     else edit({ ipa: false, chinese: false, xsampa: false });
   };
   const setXsampa = (v: boolean) => {
-    if (v) edit({ xsampa: true, chinese: true, ipa: false });
+    if (v) edit({ xsampa: true, chinese: true, ipa: false, text: ipaChineseToXsampa(text) });
     else edit({ xsampa: false, chinese: true, ipa: false, text: xsampaChineseToIpa(text) });
   };
   const setChinese = (v: boolean) => {
