@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { xsampaToIpa } from "../src/ui/xsampa.ts";
+import { xsampaChineseToIpa, xsampaToIpa } from "../src/ui/xsampa.ts";
 
 describe("X-SAMPA", () => {
   test("common words and affricates", () => {
@@ -38,6 +38,13 @@ describe("X-SAMPA", () => {
     expect(xsampaToIpa("J\\_<")).toBe("ʄ");
     expect(xsampaToIpa("G\\_<")).toBe("ʛ");
     expect(xsampaToIpa("p_>")).toBe("pʼ");
+  });
+
+  test("Chinese tone-IPA keeps tone digits and group annotations", () => {
+    expect(xsampaChineseToIpa("ni25 hAu212")).toBe("ni25 hɑu212");
+    expect(xsampaChineseToIpa("(ni25 hAu212)51")).toBe("(ni25 hɑu212)51");
+    expect(xsampaChineseToIpa("(ni25 hAu212)51*1.2")).toBe("(ni25 hɑu212)51*1.2");
+    expect(xsampaChineseToIpa("(s\\`51 pA55)51")).toBe("(ʂ51 pɑ55)51");
   });
 
   test("clicks", () => {

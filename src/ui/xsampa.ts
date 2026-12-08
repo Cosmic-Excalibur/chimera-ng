@@ -96,3 +96,55 @@ export function xsampaToIpa(input: string): string {
   }
   return out;
 }
+
+const BOUNDARY = /[\s()[\]{}|.,?!;，。？！；、]/;
+
+function isToneBoundary(ch: string): boolean {
+  return BOUNDARY.test(ch);
+}
+
+/** Split the trailing Chinese tone digits from one X-SAMPA syllable. The base must keep at
+ * least one character, so `1` (ɨ) stays a vowel and `15` is ɨ + tone 5; `55` is ɫ + tone 5. */
+function splitChineseTone(token: string): [string, string] {
+  const m = /^(.+?)([1-9]+)$/.exec(token);
+  return m ? [m[1], m[2]] : [token, ""];
+}
+
+/**
+ * X-SAMPA for the Chinese tone-IPA mode: convert the syllable bodies, but keep the tone digits
+ * and the group annotations (`)51`, `)*1.2`, `)@1.2`, `)×0.8`) exactly as written.
+ *
+ * The Chinese tone syntax has no separator between IPA and tone, so a digit vowel such as X-SAMPA
+ * `1` must be written as the IPA `ɨ` if it needs a tone (otherwise `15` is read as ɨ + tone 5).
+ */
+export function xsampaChineseToIpa(input: string): string {
+  let out = "";
+  for (let i = 0; i < input.length; ) {
+    const ch = input[i];
+    if (ch === ")") {
+      out += ch;
+      i++;
+      let j = i;
+      while (j < input.length && /\s/.test(input[j])) j++;
+      const rest = input.slice(j);
+      const annotation = /^(?:[1-9¹²³⁴⁵⁶⁷⁸⁹˥˦˧˨˩]+(?:[*×@][0-9.]+)?|[*×@][0-9.]+)/.exec(rest);
+      if (annotation) {
+        out += input.slice(i, j) + annotation[0];
+        i = j + annotation[0].length;
+      }
+      continue;
+    }
+    if (isToneBoundary(ch)) {
+      out += ch;
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < input.length && !isToneBoundary(input[j]) && input[j] !== ")") j++;
+    const token = input.slice(i, j);
+    const [base, tone] = splitChineseTone(token);
+    out += xsampaToIpa(base) + tone;
+    i = j;
+  }
+  return out;
+}

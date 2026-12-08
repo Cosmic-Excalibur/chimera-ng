@@ -50,10 +50,10 @@ function keptSpeech(): { text: string; ipa: boolean; chinese: boolean; xsampa: b
     const k = JSON.parse(localStorage.getItem(SPEECH_KEY) ?? "null") as Partial<typeof d> | null;
     if (!k) return d;
     const xsampa = typeof k.xsampa === "boolean" ? k.xsampa : d.xsampa;
-    const chinese = xsampa ? false : typeof k.chinese === "boolean" ? k.chinese : d.chinese;
+    const chinese = xsampa ? true : typeof k.chinese === "boolean" ? k.chinese : d.chinese;
     return {
       text: typeof k.text === "string" ? k.text : d.text,
-      ipa: xsampa ? true : chinese ? false : typeof k.ipa === "boolean" ? k.ipa : d.ipa,
+      ipa: xsampa ? false : chinese ? false : typeof k.ipa === "boolean" ? k.ipa : d.ipa,
       chinese,
       xsampa,
       rate: typeof k.rate === "number" && k.rate >= 0.5 && k.rate <= 1.8 ? k.rate : d.rate,
@@ -74,7 +74,7 @@ export const useSpeech = create<SpeechState>((set) => ({
   lines: [],
   cursor: 0,
   edit: (e) => {
-    set((s) => ({ ...s, ...e, ...(e.xsampa ? { ipa: true, chinese: false } : {}) }));
+    set((s) => ({ ...s, ...e, ...(e.xsampa ? { chinese: true, ipa: false } : {}) }));
     // v1: the plugin's Speak is English/IPA only; do not send the web-only mode to it
     if (inPlugin) engine.pluginSpeech({ text: e.text, ipa: e.ipa, rate: e.rate });
   },

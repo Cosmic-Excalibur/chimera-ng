@@ -1311,6 +1311,29 @@ button.primary.large {
   justify-content: center;
 }
 
+.act-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--label);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  user-select: none;
+}
+
+.act-check input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--amber);
+}
+
+.act-check:hover {
+  color: var(--text);
+}
+
 .act-row {
   display: flex;
   flex-wrap: wrap;

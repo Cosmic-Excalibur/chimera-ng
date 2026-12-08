@@ -68,7 +68,7 @@ export function applyQuery(): void {
   if (text !== null || ipa || chinese || xsampa || rate !== null) {
     useSpeech.getState().edit({
       ...(text !== null ? { text } : {}),
-      ...(xsampa ? { xsampa: true, ipa: true, chinese: false } : chinese ? { chinese: true, xsampa: false, ipa: false } : ipa ? { ipa: true, xsampa: false, chinese: false } : {}),
+      ...(xsampa ? { xsampa: true, chinese: true, ipa: false } : chinese ? { chinese: true, xsampa: false, ipa: false } : ipa ? { ipa: true, xsampa: false, chinese: false } : {}),
       ...(rate !== null ? { rate: clamp(rate, 0.5, 1.8) } : {}),
     });
   }

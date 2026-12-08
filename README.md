@@ -40,10 +40,12 @@ for tests and the `chimera` CLI.
 - **Play**: drag the tongue, lips and jaw in a live cutaway of the head; vowel pad, encoders,
   computer keyboard and Web MIDI.
 - **Speak**: English text (CMUdict with a letter-to-sound fallback), Turkish or Finnish text
-  (EN/TR/FI), IPA, X-SAMPA (ASCII IPA; the input switches to a code font), or Chinese tone-IPA
-  (Chao five-level tone values), turned into gestures and prosody, with the gestural score and a
-  consonant chart on screen. A round link button copies the current tab as a URL; Speak can also
-  record its audio. X-SAMPA details: [docs/x-sampa.md](docs/x-sampa.md).
+  (EN/TR/FI), IPA, or Chinese tone-IPA (Chao five-level tone values), turned into gestures and
+  prosody, with the gestural score and a consonant chart on screen. The Chinese mode has an
+  optional **X-SAMPA** checkbox for ASCII input of the IPA body; while it is on the textarea uses
+  a code font and the tone values/groups stay as written. A round link button copies the current
+  tab as a URL; Speak can also record its audio. X-SAMPA details:
+  [docs/x-sampa.md](docs/x-sampa.md).
   In IPA mode a notice under the box lists the symbols and marks the voice doesn't say
   (`chimera render speech` prints the same as warnings).
 - **Sing**: type words and the **Sing** button sings them to a tune picked by its mood, each line
