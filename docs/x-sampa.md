@@ -52,8 +52,8 @@ Examples:
 | `O\`` | `ʘ` |
 | `|\|\`` | `ǁ` |
 
-The conversion itself is complete for the table above. The **engine's inventory** still decides
-which IPA symbols are pronounceable: unsupported symbols are reported by the normal `Not said` /
+The conversion covers the complete mapping in `src/ui/xsampa.ts`; the examples above are a
+sample. The **engine's inventory** still decides which IPA symbols are pronounceable: unsupported symbols are reported by the normal `Not said` /
 `No sound yet` diagnostics, not silently invented.
 
 ## UI behaviour
