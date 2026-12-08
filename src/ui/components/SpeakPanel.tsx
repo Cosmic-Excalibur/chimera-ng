@@ -302,7 +302,7 @@ export function SpeakRight() {
               spellCheck={!ipa && !chinese}
               lang={ipa || chinese ? undefined : lang}
               aria-label={chinese ? "Chinese tone IPA to speak" : ipa ? "IPA to speak" : "Text to speak"}
-              placeholder={chinese ? "Type IPA with tone values, for example [ʂʅ⁵¹ pɑ]" : ipa ? "Type IPA, for example ˈhɛloʊ" : inPlugin ? "One line per note" : "Type something for the voice to say"}
+              placeholder={chinese ? "Type IPA with tone values, for example ni25 hɑu212" : ipa ? "Type IPA, for example ˈhɛloʊ" : inPlugin ? "One line per note" : "Type something for the voice to say"}
             />
           </div>
           <div className="say-row">

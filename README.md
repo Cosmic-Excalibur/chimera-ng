@@ -8,6 +8,8 @@
 >
 > Please keep the upstream link when you fork or redistribute this repository.
 
+**Live:** <https://chimera-ng.vercel.app/>
+
 A physical-modeling voice synthesizer in the browser. Every sound comes from a simulated
 airway (lungs, vocal folds or syrinx, a branched vocal tract, lips, nose), not from samples.
 The engine is Rust, compiled to WebAssembly for an AudioWorklet; the same code runs natively
