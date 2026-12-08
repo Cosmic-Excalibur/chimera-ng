@@ -1,5 +1,13 @@
 # CHIMERA
 
+> **Upstream:** this project is based on the original CHIMERA by
+> [jamesondh](https://github.com/jamesondh), at
+> <https://github.com/jamesondh/chimera-vocal-synth>. The original design, engine and
+> documentation are theirs; this repository is the working copy/fork that adds the Chinese
+> tone-IPA Speak mode, share links, Speak recording and the Vercel build.
+>
+> Please keep the upstream link when you fork or redistribute this repository.
+
 A physical-modeling voice synthesizer in the browser. Every sound comes from a simulated
 airway (lungs, vocal folds or syrinx, a branched vocal tract, lips, nose), not from samples.
 The engine is Rust, compiled to WebAssembly for an AudioWorklet; the same code runs natively

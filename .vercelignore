@@ -1,0 +1,7 @@
+node_modules
+target
+dist
+.git
+src/wasm/chimera.wasm
+public/shows
+*.wav

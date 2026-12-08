@@ -1,3 +1,9 @@
+> Upstream: <https://github.com/jamesondh/chimera-vocal-synth>.
+>
+> **Important:** this repository currently uses Git SHA-256 objects. Vercel's Git importer has
+> been failing to clone it (`permanent problem cloning the repo`). Use the Vercel CLI path below,
+> or recreate the GitHub repository with SHA-1 before using the Git integration.
+
 # Deploying CHIMERA on Vercel
 
 The repository is ready for Vercel: `vercel.json` points at `scripts/vercel-build.sh`, which builds
@@ -76,3 +82,43 @@ the npm dependencies, and Rust compilation is incremental where its cache surviv
 `src/wasm/chimera.wasm` is a build product and is gitignored. `target/`, `node_modules/`, `dist/`,
 `public/shows/` and local recordings are not committed. No token or `.env` file is needed on
 Vercel; the GitHub token used to push is not part of the repository.
+
+
+## If Vercel cannot clone the repository
+
+Vercel's Git importer does not support every GitHub repository object format. This repository is
+SHA-256 (`git rev-parse --show-object-format` prints `sha256`), and the clone fails with
+`There was a permanent problem cloning the repo`. Git object format is fixed when a GitHub
+repository is created; it cannot be changed in place. Pick one:
+
+### A. Deploy with the Vercel CLI (no Git clone)
+
+From the project root, after `npx vercel login`:
+
+```sh
+cd chimera-ng
+npx vercel link
+npx vercel --prod
+```
+
+The CLI uploads the source and runs `vercel.json`/`scripts/vercel-build.sh` on Vercel. No Git
+clone is involved, so the SHA-256 repository is fine. Add a `.vercelignore` if the upload is
+large (the build script rebuilds the wasm; `target/`, `node_modules/`, `dist/` and
+`src/wasm/chimera.wasm` do not need to be uploaded).
+
+### B. Recreate the GitHub repository with SHA-1
+
+1. Create a new **empty** GitHub repository with **SHA-1** object format (or delete and recreate
+   the current repository; this one only contains this project's initial commit).
+2. From a fresh local directory, initialise SHA-1 and push:
+   ```sh
+   git init --object-format=sha1 -b main
+   git add -A
+   git commit -m "Import CHIMERA"
+   git remote add origin https://github.com/Cosmic-Excalibur/<new-repo>.git
+   git push -u origin main
+   ```
+3. Import the SHA-1 repository in Vercel; the Git integration now clones it normally.
+
+Do not mix SHA-1 and SHA-256 histories in one repository. Keep the upstream credit in the README
+when creating the new repository.
