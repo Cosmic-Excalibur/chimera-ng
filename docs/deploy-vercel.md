@@ -1,0 +1,78 @@
+# Deploying CHIMERA on Vercel
+
+The repository is ready for Vercel: `vercel.json` points at `scripts/vercel-build.sh`, which builds
+the Rust wasm engine and then the Vite app. Import the GitHub repo in Vercel and deploy; no
+environment variables are required.
+
+## Project settings
+
+| Setting | Value |
+|---|---|
+| Git repository | `https://github.com/Cosmic-Excalibur/chimera-ng` |
+| Framework preset | Vite (or Other; `vercel.json` overrides the build) |
+| Root directory | repository root |
+| Install command | `npm ci` (from `vercel.json`) |
+| Build command | `bash scripts/vercel-build.sh` |
+| Output directory | `dist` |
+| Node version | 22 or newer |
+
+`vercel.json` already contains the install/build/output values, so the import should need no manual
+build settings.
+
+## Why there is a build script
+
+Vercel's build image has Node, but not Rust. `scripts/vercel-build.sh`:
+
+1. installs a minimal Rust toolchain with rustup if `cargo` is absent;
+2. adds the `wasm32-unknown-unknown` target;
+3. runs `npm run wasm` (the wasm build is gitignored, so it must happen in CI);
+4. runs `npx tsc --noEmit` and `npx vite build`.
+
+Local development still uses Bun (`bun run dev`, `bun run build`). The Vercel path uses npm/npx so
+the deployment does not depend on Bun being present in the build image.
+
+The first deployment compiles the Rust workspace and takes a few minutes; later deployments reuse
+Vercel's cache where possible.
+
+## Deploy
+
+1. Push `main` to `https://github.com/Cosmic-Excalibur/chimera-ng`.
+2. In Vercel: **Add New → Project**, import the repository.
+3. Confirm **Framework Preset: Vite**, **Root Directory: .**, and that `vercel.json` is detected.
+4. Deploy. Vercel runs `npm ci`, then `bash scripts/vercel-build.sh`.
+5. After the first deploy, every push to `main` redeploys.
+
+The app is a static SPA with query-string state (`?mode=speak&text=…`), so no rewrite rules are
+needed for tabs or shared links. `?show=<id>` is a query route, not a path route.
+
+## Verify after deploy
+
+- The page loads over HTTPS (required for the AudioWorklet).
+- Speak, Sing, Play, Bestiary and Beatbox start audio after the first click.
+- A share link opens the same tab and text, e.g.
+  `?mode=speak&text=i33%20tɕin33%20tʂau33&chinese=1&rate=1`.
+- Speak's **Record** downloads a WebM/M4A audio clip.
+- The wasm is served from `/assets/` (Vite fingerprinting), not from a stale `src/wasm/chimera.wasm`.
+
+## Troubleshooting
+
+**`cargo: not found`** — the build command is not the script; check that Vercel uses
+`bash scripts/vercel-build.sh` and that the root directory is the repository root.
+
+**`can't find crate for core` / wasm target missing** — the script's `rustup target add
+wasm32-unknown-unknown` did not run; check the build log.
+
+**`npm ci` fails** — the lockfile is `package-lock.json`; if Vercel auto-detected Bun first, set
+the install command explicitly to `npm ci` as in `vercel.json`.
+
+**Audio is silent** — open the deployment over HTTPS (Vercel does), click once to start the audio
+context, and check the browser console for AudioWorklet errors.
+
+**Build times out** — the first Rust/wasm build is the expensive one. Retry once; Vercel caches
+the npm dependencies, and Rust compilation is incremental where its cache survives.
+
+## What is not deployed
+
+`src/wasm/chimera.wasm` is a build product and is gitignored. `target/`, `node_modules/`, `dist/`,
+`public/shows/` and local recordings are not committed. No token or `.env` file is needed on
+Vercel; the GitHub token used to push is not part of the repository.
