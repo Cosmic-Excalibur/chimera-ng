@@ -136,3 +136,65 @@ large (the build script rebuilds the wasm; `target/`, `node_modules/`, `dist/` a
 
 Do not mix SHA-1 and SHA-256 histories in one repository. Keep the upstream credit in the README
 when creating the new repository.
+
+
+## Custom domain: chimera-ng.audio
+
+The domain is already attached to the `chimera-ng` Vercel project (scope `astrageldon`);
+`chimera-ng.audio` and `www.chimera-ng.audio` are both present but currently report
+`invalid-configuration` because the domain has no delegated DNS yet. The current nameservers
+are the `.audio` registry's (`a.nic.audio` etc.), so first make sure the domain is registered
+and you can edit its DNS at the registrar.
+
+### Option A — let Vercel manage DNS (simplest)
+
+At the registrar, replace the nameservers with:
+
+```text
+ns1.vercel-dns.com
+ns2.vercel-dns.com
+```
+
+Vercel then creates the apex A and `www` CNAME automatically and issues the certificate. Keep
+the domain at the registrar; only the nameservers change.
+
+### Option B — keep the registrar's DNS
+
+Add these records at the DNS provider. The first row is Vercel's current recommended pair;
+the parenthesised values are Vercel's older fallback pair.
+
+| Type | Name | Value |
+|---|---|---|
+| A | `@` (apex `chimera-ng.audio`) | `216.198.79.1` |
+| A | `@` | `64.29.17.1` |
+| CNAME | `www` | `d4e15114c7734ea9.vercel-dns-017.com.` |
+
+Fallback if the project-specific CNAME is rejected: `cname.vercel-dns.com.`. Older A fallback:
+`76.76.21.21`. If the DNS provider is Cloudflare, set the `www` CNAME to **DNS only** (grey
+cloud), not proxied, and do not use Cloudflare's own redirect for it; let Vercel handle it.
+
+Do not point `www` at an A record; it needs the CNAME.
+
+### Verify and finish
+
+After DNS propagates (usually a few minutes, up to an hour):
+
+```sh
+npx vercel domains verify chimera-ng.audio --non-interactive
+npx vercel domains verify www.chimera-ng.audio --non-interactive
+```
+
+Then in Vercel → Project → Settings → Domains:
+
+- make `chimera-ng.audio` the primary domain;
+- redirect `www.chimera-ng.audio` to `chimera-ng.audio` (308).
+
+Vercel issues the TLS certificate automatically once the DNS is valid. Confirm with:
+
+```sh
+curl -I https://chimera-ng.audio
+```
+
+Until the DNS is delegated, `https://chimera-ng.audio` will not resolve; the existing
+`https://chimera-ng.vercel.app` keeps working. Share links use `location.origin`, so once the
+custom domain is live, links copied from the app automatically use `chimera-ng.audio`.
