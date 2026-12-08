@@ -171,6 +171,8 @@ export interface Segment {
   nasalized?: boolean;
   /** a consonant with a secondary palatal gesture, the tongue body raised and fronted (IPA ʲ) */
   palatalized?: boolean;
+  /** lips rounded and protruded as a second gesture (IPA ʷ) */
+  labialized?: boolean;
   /** breathy voice: a voiced stop or affricate's release (IPA ʱ), or a vowel (combining diaeresis below) */
   breathy?: boolean;
   /** a vowel that is a glide off the vowel before it, reached over this long (s): one movement, not a second held vowel */

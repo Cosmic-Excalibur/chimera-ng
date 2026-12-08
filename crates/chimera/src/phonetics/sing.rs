@@ -37,13 +37,13 @@ fn cdur(ipa: &str, body: BodyMix, k: f64) -> f64 {
 /// nasal codas); otherwise the phoneme's spoken length times `k`. Either is squeezed when a note is
 /// too short for it.
 fn consonants(segs: &[Segment], body: BodyMix, k: f64) -> Vec<Segment> {
-    segs.iter().map(|c| Segment { ipa: c.ipa.clone(), dur: Some(c.dur.unwrap_or_else(|| cdur(&c.ipa, body, k))), aspirated: c.aspirated, vot: c.vot, short_ramp: c.short_ramp, palatalized: c.palatalized, breathy: c.breathy, unreleased: c.unreleased, ..Default::default() }).collect()
+    segs.iter().map(|c| Segment { ipa: c.ipa.clone(), dur: Some(c.dur.unwrap_or_else(|| cdur(&c.ipa, body, k))), aspirated: c.aspirated, vot: c.vot, short_ramp: c.short_ramp, palatalized: c.palatalized, labialized: c.labialized, breathy: c.breathy, unreleased: c.unreleased, ..Default::default() }).collect()
 }
 
 /// A sung vowel (or one half of a diphthong) at the note's pitch, with the sound marks of the
 /// syllable's nucleus.
 fn nucleus_part(ipa: &str, dur: f64, hz: f64, nucleus: &Segment) -> Segment {
-    Segment { ipa: ipa.to_string(), dur: Some(dur), f0: Some(hz), stress: Some(1), nasalized: nucleus.nasalized, breathy: nucleus.breathy, ..Default::default() }
+    Segment { ipa: ipa.to_string(), dur: Some(dur), f0: Some(hz), stress: Some(1), nasalized: nucleus.nasalized, labialized: nucleus.labialized, breathy: nucleus.breathy, ..Default::default() }
 }
 
 /// Sung consonants at their note's pitch: an onset consonant moves the pitch to the new note
@@ -475,6 +475,7 @@ pub struct LiveConsonant {
     pub vot: Option<f64>,
     pub short_ramp: Option<bool>,
     pub palatalized: Option<bool>,
+    pub labialized: Option<bool>,
     pub breathy: Option<bool>,
     /// a stop or affricate held closed: no audible release (IPA U+031A)
     pub unreleased: Option<bool>,
@@ -491,7 +492,7 @@ impl Cluster {
     fn from_segments(segs: &[Segment]) -> Cluster {
         let mut c = Cluster::default();
         for (slot, s) in c.cs.iter_mut().zip(segs) {
-            *slot = LiveConsonant { ipa: Label::new(&s.ipa), dur: s.dur, aspirated: s.aspirated, vot: s.vot, short_ramp: s.short_ramp, palatalized: s.palatalized, breathy: s.breathy, unreleased: s.unreleased };
+            *slot = LiveConsonant { ipa: Label::new(&s.ipa), dur: s.dur, aspirated: s.aspirated, vot: s.vot, short_ramp: s.short_ramp, palatalized: s.palatalized, labialized: s.labialized, breathy: s.breathy, unreleased: s.unreleased };
             c.n += 1;
         }
         c
@@ -515,6 +516,7 @@ pub struct LiveSyllable {
     pub nucleus: Label,
     /// the nucleus's marks, as [`Segment`]'s
     pub nasalized: Option<bool>,
+    pub labialized: Option<bool>,
     pub breathy: Option<bool>,
     pub coda: Cluster,
     /// continue the previous syllable's vowel at a new pitch
@@ -524,7 +526,7 @@ pub struct LiveSyllable {
 impl LiveSyllable {
     /// Sung when the lyrics are empty.
     pub fn ah() -> LiveSyllable {
-        LiveSyllable { onset: Cluster::default(), nucleus: Label::new("ɑ"), nasalized: None, breathy: None, coda: Cluster::default(), melisma: false }
+        LiveSyllable { onset: Cluster::default(), nucleus: Label::new("ɑ"), nasalized: None, labialized: None, breathy: None, coda: Cluster::default(), melisma: false }
     }
 }
 
@@ -534,6 +536,7 @@ impl From<&Syllable> for LiveSyllable {
             onset: Cluster::from_segments(&s.onset),
             nucleus: Label::new(&s.nucleus.ipa),
             nasalized: s.nucleus.nasalized,
+            labialized: s.nucleus.labialized,
             breathy: s.nucleus.breathy,
             coda: Cluster::from_segments(&s.coda),
             melisma: s.melisma == Some(true),
@@ -559,14 +562,14 @@ type LiveSegments<'a> = SmallVec<[TimedSegment<'a>; super::planner::INLINE_SEGME
 fn push_consonants<'a>(out: &mut LiveSegments<'a>, c: &'a Cluster, body: BodyMix, k: f64) {
     for c in c.iter() {
         let ipa = c.ipa.as_str();
-        out.push(TimedSegment { ipa, dur: c.dur.unwrap_or_else(|| cdur(ipa, body, k)), aspirated: c.aspirated, vot: c.vot, short_ramp: c.short_ramp, palatalized: c.palatalized, breathy: c.breathy, unreleased: c.unreleased, ..Default::default() });
+        out.push(TimedSegment { ipa, dur: c.dur.unwrap_or_else(|| cdur(ipa, body, k)), aspirated: c.aspirated, vot: c.vot, short_ramp: c.short_ramp, palatalized: c.palatalized, labialized: c.labialized, breathy: c.breathy, unreleased: c.unreleased, ..Default::default() });
     }
 }
 
 /// A sung vowel (or one part of a nucleus) at the note's pitch, with the nucleus's marks, as
 /// [`nucleus_part`].
 fn live_nucleus_part<'a>(ipa: &'a str, dur: f64, hz: f64, syl: &LiveSyllable) -> TimedSegment<'a> {
-    TimedSegment { ipa, dur, stress: Some(1), f0: Some(hz), nasalized: syl.nasalized, breathy: syl.breathy, ..Default::default() }
+    TimedSegment { ipa, dur, stress: Some(1), f0: Some(hz), nasalized: syl.nasalized, labialized: syl.labialized, breathy: syl.breathy, ..Default::default() }
 }
 
 /// What follows a held vowel: a falling diphthong's (or a triphthong's) glide at the note's pitch

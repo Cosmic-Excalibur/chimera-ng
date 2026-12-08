@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ipaChineseToXsampa, ipaToXsampa, xsampaChineseToIpa, xsampaToIpa } from "../src/ui/xsampa.ts";
+import { canonicalIpa } from "../src/ui/ipaAliases.ts";
 
 describe("X-SAMPA", () => {
   test("common words and affricates", () => {
@@ -40,23 +41,24 @@ describe("X-SAMPA", () => {
     expect(xsampaToIpa("p_>")).toBe("pʼ");
   });
 
-  test("Chinese tone-IPA keeps tone digits and group annotations", () => {
-    expect(xsampaChineseToIpa("ni25 hAu212")).toBe("ni25 hɑu212");
-    expect(xsampaChineseToIpa("(ni25 hAu212)51")).toBe("(ni25 hɑu212)51");
-    expect(xsampaChineseToIpa("(ni25 hAu212)51*1.2")).toBe("(ni25 hɑu212)51*1.2");
-    expect(xsampaChineseToIpa("(s\\`2^51 pA55)51")).toBe("(ʂʅ51 pɑ55)51");
+  test("Chinese X-SAMPA tone values use _ and become digits in IPA", () => {
+    expect(xsampaChineseToIpa("ni_25 hAu_212")).toBe("ni25 hɑu212");
+    expect(xsampaChineseToIpa("(ni_25 hAu_212)_51")).toBe("(ni25 hɑu212)51");
+    expect(xsampaChineseToIpa("(ni_25 hAu_212)_51*1.2")).toBe("(ni25 hɑu212)51*1.2");
+    expect(xsampaChineseToIpa("(s\\`2^_51 pA_55)_51")).toBe("(ʂʅ51 pɑ55)51");
+    expect(xsampaChineseToIpa("ni25")).toBe("niøɫ"); // unprefixed digits are X-SAMPA vowels
   });
 
   test("Chinese IPA and X-SAMPA round-trip both ways", () => {
-    expect(ipaChineseToXsampa("ni25 hɑu212")).toBe("ni25 hAu212");
-    expect(xsampaChineseToIpa("ni25 hAu212")).toBe("ni25 hɑu212");
-    expect(ipaChineseToXsampa("ʂʅ51")).toBe("s\\`2^51");
-    expect(xsampaChineseToIpa("s\\`2^51")).toBe("ʂʅ51");
-    expect(ipaChineseToXsampa("ȵi25")).toBe("n^i25");
-    expect(xsampaChineseToIpa("n^i25")).toBe("ȵi25");
-    expect(ipaChineseToXsampa("ɿ55")).toBe("1^55");
-    expect(xsampaChineseToIpa("1^55")).toBe("ɿ55");
-    expect(ipaChineseToXsampa("(ni25 hɑu212)51")).toBe("(ni25 hAu212)51");
+    expect(ipaChineseToXsampa("ni25 hɑu212")).toBe("ni_25 hAu_212");
+    expect(xsampaChineseToIpa("ni_25 hAu_212")).toBe("ni25 hɑu212");
+    expect(ipaChineseToXsampa("ʂʅ51")).toBe("s\\`2^_51");
+    expect(xsampaChineseToIpa("s\\`2^_51")).toBe("ʂʅ51");
+    expect(ipaChineseToXsampa("ȵi25")).toBe("n^i_25");
+    expect(xsampaChineseToIpa("n^i_25")).toBe("ȵi25");
+    expect(ipaChineseToXsampa("ɿ55")).toBe("1^_55");
+    expect(xsampaChineseToIpa("1^_55")).toBe("ɿ55");
+    expect(ipaChineseToXsampa("(ni25 hɑu212)51")).toBe("(ni_25 hAu_212)_51");
   });
 
   test("general IPA to X-SAMPA", () => {
@@ -70,5 +72,100 @@ describe("X-SAMPA", () => {
     expect(xsampaToIpa("!\\`")).toBe("ǃ");
     expect(xsampaToIpa("=\\`")).toBe("ǂ");
     expect(xsampaToIpa("|\\|\\`")).toBe("ǁ");
+  });
+});
+
+describe("historical/dialect IPA and X-SAMPA", () => {
+  test("legacy spellings canonicalise to supported IPA for the engine", () => {
+    expect(canonicalIpa("ȶȡȴȵ")).toBe("cɟʎȵ");
+    expect(canonicalIpa("ᴀᴇᴏ")).toBe("aeo");
+    expect(canonicalIpa("ʮʯ")).toBe("yu");
+    expect(canonicalIpa("ɿ̩ ʅ̩ z̩ ʐ̩")).toBe("ɿ ʅ ɿ ʅ");
+    expect(canonicalIpa("ɿ̥ ʅ̥")).toBe("ɿ ʅ");
+    expect(canonicalIpa("ɚ")).toBe("ɚ");
+  });
+
+  test("legacy/dialect X-SAMPA round-trips with tone digits", () => {
+    expect(xsampaChineseToIpa("t^_55")).toBe("ȶ55");
+    expect(ipaChineseToXsampa("ȶ55")).toBe("t^_55");
+    expect(xsampaChineseToIpa("d^_55")).toBe("ȡ55");
+    expect(xsampaChineseToIpa("l^_55")).toBe("ȴ55");
+    expect(xsampaChineseToIpa("A^_55")).toBe("ᴀ55");
+    expect(ipaChineseToXsampa("ᴀ55")).toBe("A^_55");
+    expect(xsampaChineseToIpa("E^_55")).toBe("ᴇ55");
+    expect(xsampaChineseToIpa("O^_55")).toBe("ᴏ55");
+    expect(xsampaChineseToIpa("1^w_55")).toBe("ʮ55");
+    expect(ipaChineseToXsampa("ʮ55")).toBe("1^w_55");
+    expect(xsampaChineseToIpa("2^w_55")).toBe("ʯ55");
+    expect(xsampaChineseToIpa("1^_=_55")).toBe("ɿ̩55");
+    expect(ipaChineseToXsampa("ɿ̩55")).toBe("1^_=_55");
+    expect(xsampaChineseToIpa("z_=_55")).toBe("z̩55");
+    expect(ipaChineseToXsampa("z̩55")).toBe("z_=_55");
+    expect(xsampaChineseToIpa("z\\`_=_55")).toBe("ʐ̩55");
+    expect(xsampaChineseToIpa("@\\`_55")).toBe("ɚ55");
+    expect(ipaChineseToXsampa("ɚ55")).toBe("@\\`_55");
+  });
+});
+
+describe("tone values", () => {
+  test("digits, superscripts and IPA tone letters normalise to ASCII digits", () => {
+    expect(xsampaChineseToIpa("ni_L")).toBe("ni2");
+    expect(xsampaChineseToIpa("ni_⁵¹")).toBe("ni51");
+    expect(xsampaChineseToIpa("ni_˨")).toBe("ni2");
+    expect(xsampaChineseToIpa("ni_˥˩")).toBe("ni51");
+    expect(xsampaChineseToIpa("ni_F")).toBe("ni51");
+    expect(xsampaChineseToIpa("ni_R_F")).toBe("ni343");
+    expect(xsampaChineseToIpa("ni_2")).toBe("ni2");
+    expect(ipaChineseToXsampa("ni˨")).toBe("ni_2");
+    expect(ipaChineseToXsampa("ni⁵¹")).toBe("ni_51");
+    expect(ipaChineseToXsampa("ni˥˩")).toBe("ni_51");
+    expect(ipaChineseToXsampa("ni5")).toBe("ni_5");
+    expect(xsampaChineseToIpa("(ni_F)_51*1.2")).toBe("(ni51)51*1.2");
+    expect(ipaChineseToXsampa("(ni˥˩)⁵¹*1.2")).toBe("(ni_51)_51*1.2");
+  });
+});
+
+describe("X-SAMPA punctuation and canonical spellings", () => {
+  test("k̚, {, ?, !, | survive the Chinese converter", () => {
+    expect(ipaChineseToXsampa("k̚")).toBe("k_}");
+    expect(xsampaChineseToIpa("k_}")).toBe("k̚");
+    expect(ipaChineseToXsampa("[k̚]")).toBe("[k_}]");
+    expect(xsampaChineseToIpa("[k_}]")).toBe("[k̚]");
+    expect(ipaChineseToXsampa("æ55")).toBe("{_55");
+    expect(xsampaChineseToIpa("{_55")).toBe("æ55");
+    expect(ipaChineseToXsampa("ʔa55")).toBe("?a_55");
+    expect(xsampaChineseToIpa("?a_55")).toBe("ʔa55");
+    expect(ipaChineseToXsampa("ǃ55")).toBe("!\\`_55");
+    expect(xsampaChineseToIpa("!\\`_55")).toBe("ǃ55");
+    expect(ipaChineseToXsampa("ǀ55")).toBe("|\\`_55");
+    expect(xsampaChineseToIpa("|\\`_55")).toBe("ǀ55");
+    expect(ipaToXsampa("̈")).toBe('_"');
+    expect(xsampaToIpa('_"')).toBe("̈");
+  });
+
+  test("equivalent spellings use the primary output and stay equivalent", () => {
+    expect(ipaToXsampa("ʋ")).toBe("v\\");
+    expect(ipaToXsampa("ɣ")).toBe("G");
+    expect(ipaToXsampa("ˠ")).toBe("_G");
+    expect(ipaToXsampa("ʲ")).toBe("_j");
+    expect(ipaToXsampa("̃")).toBe("_~");
+    expect(ipaToXsampa("ts")).toBe("ts");
+    expect(xsampaToIpa("P")).toBe("ʋ");
+    expect(xsampaToIpa("x\\")).toBe("ɣ");
+    expect(xsampaToIpa("_e")).toBe("ˠ");
+    expect(xsampaToIpa("'")).toBe("ʲ");
+    expect(xsampaToIpa("~")).toBe("̃");
+    expect(xsampaToIpa("t_s")).toBe("ts");
+  });
+});
+
+describe("labialization", () => {
+  test("ʷ ↔ _w, including the Chinese tone suffix", () => {
+    expect(ipaToXsampa("kʷ")).toBe("k_w");
+    expect(xsampaToIpa("k_w")).toBe("kʷ");
+    expect(ipaChineseToXsampa("kʷ")).toBe("k_w");
+    expect(xsampaChineseToIpa("k_w")).toBe("kʷ");
+    expect(ipaChineseToXsampa("kʷ55")).toBe("k_w_55");
+    expect(xsampaChineseToIpa("k_w_55")).toBe("kʷ55");
   });
 });

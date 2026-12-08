@@ -266,6 +266,10 @@ pub struct PlanOptions {
     /// Holding it through the breath keeps a coda from releasing into a short [ə].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub final_coda_hold: Option<f64>,
+    /// tone speech: this is the utterance's last phrase. Only then is a final glottal stop held
+    /// closed through the breath; before a `|` it must release at the next phrase's onset.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub final_phrase: bool,
 }
 
 /// JS truthiness of an optional number (`if (s.f0)`: 0 and NaN are false).
@@ -308,6 +312,7 @@ pub struct TimedSegment<'a> {
     pub short_ramp: Option<bool>,
     pub nasalized: Option<bool>,
     pub palatalized: Option<bool>,
+    pub labialized: Option<bool>,
     pub breathy: Option<bool>,
     pub glide: Option<f64>,
     pub unreleased: Option<bool>,
@@ -335,6 +340,7 @@ struct Seg<'a> {
     short_ramp: Option<bool>,
     nasalized: Option<bool>,
     palatalized: Option<bool>,
+    labialized: Option<bool>,
     breathy: Option<bool>,
     /// a glide off the vowel before it, reached over this long (s): see `Segment::glide`
     glide: Option<f64>,
@@ -439,6 +445,7 @@ pub fn plan_utterance(input: &[Segment], o: &PlanOptions) -> Plan {
             short_ramp: s.short_ramp,
             nasalized: s.nasalized,
             palatalized: s.palatalized,
+            labialized: s.labialized,
             breathy: s.breathy,
             glide: s.glide,
             unreleased: s.unreleased,
@@ -471,16 +478,23 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
             };
             for (i, p) in parts.iter().enumerate() {
                 let dur = base * shares.get(i).copied().unwrap_or(1.0);
-                segs.push(Seg { ipa: p, dur, stress: s.stress, f0: s.f0, def: None, vowel: None, glide_from: i > 0, aspirated: None, vot: None, short_ramp: None, nasalized: s.nasalized, palatalized: None, breathy: s.breathy, glide: None, unreleased: None });
+                segs.push(Seg { ipa: p, dur, stress: s.stress, f0: s.f0, def: None, vowel: None, glide_from: i > 0, aspirated: None, vot: None, short_ramp: None, nasalized: s.nasalized, palatalized: None, labialized: s.labialized, breathy: s.breathy, glide: None, unreleased: None });
             }
         } else {
-            segs.push(Seg { ipa: s.ipa, dur: s.dur, stress: s.stress, f0: s.f0, def: None, vowel: None, glide_from: false, aspirated: s.aspirated, vot: s.vot, short_ramp: s.short_ramp, nasalized: s.nasalized, palatalized: s.palatalized, breathy: s.breathy, glide: s.glide, unreleased: s.unreleased });
+            segs.push(Seg { ipa: s.ipa, dur: s.dur, stress: s.stress, f0: s.f0, def: None, vowel: None, glide_from: false, aspirated: s.aspirated, vot: s.vot, short_ramp: s.short_ramp, nasalized: s.nasalized, palatalized: s.palatalized, labialized: s.labialized, breathy: s.breathy, glide: s.glide, unreleased: s.unreleased });
         }
     }
     for s in segs.iter_mut() {
-        let v = vowel_artic(s.ipa, body);
-        if v.is_some() {
-            s.vowel = v;
+        let mut v = vowel_artic(s.ipa, body);
+        if let Some(ref mut v) = v {
+            if s.labialized == Some(true)
+                && let Some(tg) = labial_targets(body)
+            {
+                v.merge(&tg);
+            }
+        }
+        if let Some(v) = v {
+            s.vowel = Some(v);
         } else {
             s.def = phoneme(s.ipa, body);
         }
@@ -560,7 +574,14 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
         let final_coda = o.tone_speech && s.vowel.is_none() && i + 1 == segs.len();
         let final_hold = o.final_coda_hold.filter(|h| h.is_finite() && *h >= 0.0).unwrap_or(FINAL_CODA_HOLD);
         let coda_end = if final_coda { end + final_hold } else { t1 };
-        let glottal_end = if final_coda { end + GLOTTAL_FINAL_HOLD } else { t1 };
+        // A final glottal stop is the natural closed glottis, not a coda to release: at the end of
+        // the utterance keep it closed through the breath. Before a `|` (a non-final phrase), hold
+        // it only to the next phrase's onset; holding it 3600 s made the next phrase silent.
+        let glottal_end = if final_coda {
+            if o.final_phrase { end + GLOTTAL_FINAL_HOLD } else { coda_end }
+        } else {
+            t1
+        };
         // a no-release stop keeps its closure past the span; its release is in the pause/next sound
         let release_t = if final_coda {
             coda_end
@@ -712,6 +733,13 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
         if s.palatalized == Some(true) {
             if let Some(tg) = palatal_body(def, body) {
                 gestures.push(Gesture::new(t0, voiced_again, PALATAL_RAMP, PALATAL_RAMP, PALATAL_STRENGTH, artic_targets(&tg)).label("palatalized"));
+            }
+        }
+        // labialization: the lips round and protrude under the consonant, then let go into the
+        // vowel. Lip aperture is left to the consonant: a labialized /p/ must stay closed.
+        if s.labialized == Some(true) {
+            if let Some(tg) = labial_targets(body) {
+                gestures.push(Gesture::new(t0, voiced_again, LABIAL_RAMP, LABIAL_RAMP, LABIAL_STRENGTH, artic_targets(&tg)).label("labialized"));
             }
         }
     }
@@ -885,6 +913,24 @@ fn stop_closure_delay(place: &str, prev: Option<&Seg>) -> f64 {
 /// consonant's own articulators 40), and how long it takes to take and let go of the posture (s)
 const PALATAL_STRENGTH: f64 = 3.0;
 const PALATAL_RAMP: f64 = 0.04;
+
+/// How firmly a labialized sound's lips are rounded and protruded (the overlapping vowel has 1.0,
+/// the consonant's own articulators 40), and how long the posture takes (s).
+const LABIAL_STRENGTH: f64 = 3.0;
+const LABIAL_RAMP: f64 = 0.04;
+
+/// The lips' rounded/protruded posture from /w/, on the coordinates that leave the consonant's own
+/// constriction alone. `LipAp` is not taken: a labialized /p/ must stay closed.
+fn labial_targets(body: BodyMix) -> Option<ArticPatch> {
+    let w = phoneme("w", body)?;
+    let mut out = ArticPatch::default();
+    for k in [ArticKey::LipProt, ArticKey::LipWidth] {
+        if let Some(x) = w.targets.get(k) {
+            out.set(k, x);
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
 
 /// The tongue body's posture for a palatalized consonant: /j/'s, on the coordinates the consonant
 /// itself does not use. A velar closes with the body's height, so only its front-back

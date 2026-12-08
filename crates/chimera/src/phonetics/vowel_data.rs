@@ -101,4 +101,18 @@ pub static VOWELS: &[VowelRef] = &[
     // Hillenbrand's American /ɑ/ ("hod") is much fronter (female F2=1552 Hz, +220 Hz too front).
     // Key is ɑ + U+0320 (retracted), leaving English /ɑ/ untouched.
     vref("ɑ̠", "Finnish a (open back)", [700.0, 1180.0, 2550.0], Some([790.0, 1340.0, 2700.0]), None, false, 1.0, 0.95),
+    // The remaining standard IPA vowels. These reference formants are typical cardinal values
+    // interpolated between the measured neighbours above, not new measurements; `calibrate
+    // vowels --missing` fits each body's articulatory posture to them. They close the gaps
+    // between the IPA vowel table and the calibrated set (ʏ, ʉ, ɘ, ɵ, ɜ, ɞ, ɶ, ɚ).
+    vref("ʏ", "German hübsch / Swedish fylla (near-close front rounded)", [390.0, 1850.0, 2350.0], None, None, true, 0.15, 0.05),
+    vref("ʉ", "Swedish ful / Norwegian hus (close central rounded)", [330.0, 1500.0, 2350.0], None, None, true, 0.0, 0.5),
+    vref("ɘ", "close-mid central unrounded", [450.0, 1500.0, 2500.0], None, None, false, 0.3, 0.5),
+    vref("ɵ", "close-mid central rounded", [450.0, 1400.0, 2400.0], None, None, true, 0.3, 0.5),
+    vref("ɜ", "open-mid central unrounded", [600.0, 1450.0, 2550.0], None, None, false, 0.55, 0.5),
+    vref("ɞ", "open-mid central rounded", [600.0, 1250.0, 2400.0], None, None, true, 0.55, 0.5),
+    vref("ɶ", "open front rounded", [700.0, 1550.0, 2500.0], None, None, true, 1.0, 0.05),
+    // the rhotic schwa has the same quality as stressed ɝ; the planner expands ɚ to ɝ, but the
+    // tokenizer/`has_sound` check needs the entry too
+    vref("ɚ", "letter (rhotic schwa)", [474.0, 1379.0, 1710.0], Some([523.0, 1588.0, 1929.0]), Some([586.0, 1719.0, 2143.0]), true, 0.45, 0.5),
 ];

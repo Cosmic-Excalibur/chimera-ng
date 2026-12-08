@@ -39,18 +39,18 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["q", "q"], ["?", "ʔ"], ["?\\", "ʕ"], ["X\\", "ħ"], ["h", "h"], ["h\\", "ɦ"],
   ["H\\", "ʜ"], ["<\\", "ʢ"], ["X", "χ"], ["R", "ʁ"], ["R\\", "ʀ"],
   ["g", "g"], ["k", "k"], ["g_<", "ɠ"],
-  ["c", "c"], [">\\", "ʡ"],
+  ["c", "c"], ["t^", "ȶ"], ["d^", "ȡ"], ["l^", "ȴ"], [">\\", "ʡ"],
   // ---- clicks and the lateral flap ----
   ["O\\`", "ʘ"], ["|\\`", "ǀ"], ["!\\`", "ǃ"], ["=\\`", "ǂ"], ["|\\|\\`", "ǁ"],
   ["5", "ɫ"],
   // ---- vowels ----
   ["i", "i"], ["I", "ɪ"], ["e", "e"], ["E", "ɛ"], ["{", "æ"], ["a", "a"],
-  ["A", "ɑ"], ["O", "ɔ"], ["o", "o"], ["U", "ʊ"], ["u", "u"],
+  ["A", "ɑ"], ["A^", "ᴀ"], ["O", "ɔ"], ["O^", "ᴏ"], ["o", "o"], ["E^", "ᴇ"], ["U", "ʊ"], ["u", "u"],
   ["y", "y"], ["Y", "ʏ"], ["2", "ø"], ["9", "œ"], ["&", "ɶ"],
   ["@", "ə"], ["@\\", "ɘ"], ["@\\`", "ɚ"],
   ["3", "ɜ"], ["3\\", "ɞ"], ["3\\`", "ɝ"],
   ["V", "ʌ"], ["6", "ɐ"], ["7", "ɤ"], ["8", "ɵ"], ["M", "ɯ"],
-  ["1", "ɨ"], ["1^", "ɿ"], ["2^", "ʅ"], ["}", "ʉ"], ["Q", "ɒ"],
+  ["1", "ɨ"], ["1^", "ɿ"], ["1^w", "ʮ"], ["2^", "ʅ"], ["2^w", "ʯ"], ["}", "ʉ"], ["Q", "ɒ"],
   // ---- diacritics: articulation ----
   ["_N", "̼"], ["_d", "̪"], ["_a", "̺"], ["_m", "̻"],
   ["_+", "̟"], ["_-", "̠"], ["_r", "̝"], ["_o", "̞"],
@@ -62,7 +62,7 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["_=", "̩"], ["_^", "̯"],
   ["_j", "ʲ"], ["_G", "ˠ"], ["_e", "ˠ"], ["_?\\", "ˤ"], ["_?", "ˀ"],
   ["_~", "̃"], ["`", "˞"],
-  ["_A", "̘"], ["_q", "̙"],
+  ["_A", "̘"], ["_q", "̙"], ["_\"", "̈"],
   ["_X", "̆"], ["_R_F", "˧˦˧"], ["_R", "˩˥"], ["_F", "˥˩"],
   ["_T", "˥"], ["_H", "˦"], ["_M", "˧"], ["_L", "˨"], ["_B", "˩"],
   // ---- suprasegmentals ----
@@ -97,22 +97,31 @@ export function xsampaToIpa(input: string): string {
   return out;
 }
 
-const BOUNDARY = /[\s()[\]{}|.,?!;，。？！；、]/;
+const BOUNDARY = /[\s()[\]，。？！；、,;]/;
 
 function isToneBoundary(ch: string): boolean {
   return BOUNDARY.test(ch);
 }
 
-/** Split the trailing Chinese tone digits from one syllable. The base must keep at least one
- * character; `1`/`2` are the standard X-SAMPA ɨ/ø, while the Chinese apical vowels are `1^`/`2^`. */
-function splitChineseTone(token: string): [string, string] {
-  const m = /^(.+?)([1-9]+)$/.exec(token);
-  return m ? [m[1], m[2]] : [token, ""];
-}
+const TONE_CHARS = "1-9¹²³⁴⁵⁶⁷⁸⁹˥˦˧˨˩";
+const TONE_VALUE_CHARS = `[${TONE_CHARS}]`;
+const TONE_VALUE: Record<string, string> = {
+  "1": "1", "2": "2", "3": "3", "4": "4", "5": "5", "6": "6", "7": "7", "8": "8", "9": "9",
+  "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9",
+  "˥": "5", "˦": "4", "˧": "3", "˨": "2", "˩": "1",
+};
+const XSAMPA_TONES: ReadonlyArray<readonly [string, string]> = [
+  ["_R_F", "343"], ["_R", "15"], ["_F", "51"],
+  ["_T", "5"], ["_H", "4"], ["_M", "3"], ["_L", "2"], ["_B", "1"],
+];
+/** X-SAMPA tone: the Chinese `_`+values extension, or the standard `_T…_B`/`_R`/`_F`/`_R_F`. */
+const XSAMPA_TONE_ATOM = `(?:_${TONE_VALUE_CHARS}+|_(?:R_F|R|F|T|H|M|L|B))`;
+/** IPA tone: unprefixed values, the standard X-SAMPA tone marks, or `_`+values. */
+const IPA_TONE_ATOM = `(?:${XSAMPA_TONE_ATOM}|${TONE_VALUE_CHARS})`;
 
 /** Inverse of the X-SAMPA table, choosing the shortest spelling for duplicate IPA symbols. */
 const IPA_TO_XSAMPA = new Map<string, string>();
-for (const [x, ipa] of [...TABLE].sort((a, b) => a[0].length - b[0].length)) {
+for (const [x, ipa] of TABLE) {
   if (ipa.length > 0 && !IPA_TO_XSAMPA.has(ipa)) IPA_TO_XSAMPA.set(ipa, x);
 }
 
@@ -156,9 +165,45 @@ function xsampaChineseBaseToIpa(base: string): string {
   return xsampaToIpa(base);
 }
 
-/** Convert the syllable bodies of a Chinese tone-IPA string, preserving tone digits and group
- * annotations (`)51`, `)*1.2`, `)@1.2`, `)×0.8`). */
-function convertChineseBodies(input: string, convertBase: (base: string) => string): string {
+/** Normalise one tone suffix to ASCII digits. `_25` is Chinese X-SAMPA; `25`, `⁵¹`, `˥˩` are
+ * IPA; `_T`, `_L`, `_F`, `_R_F` are standard X-SAMPA tone marks. */
+function normalizeTone(tone: string): string {
+  let s = tone;
+  if (new RegExp(`^_${TONE_VALUE_CHARS}`).test(s)) s = s.slice(1);
+  let out = "";
+  for (let i = 0; i < s.length; ) {
+    const hit = XSAMPA_TONES.find(([k]) => s.startsWith(k, i));
+    if (hit) {
+      out += hit[1];
+      i += hit[0].length;
+      continue;
+    }
+    out += TONE_VALUE[s[i]] ?? s[i];
+    i++;
+  }
+  return out;
+}
+
+/**
+ * Split the trailing tone suffix from one syllable.
+ * IPA: `ni25`, `ni⁵¹`, `ni˥˩`; X-SAMPA: `ni_25`, `ni_L`. In X-SAMPA an unprefixed digit is a
+ * vowel (`1` = ɨ, `5` = ɫ) and is never taken as a tone.
+ */
+function splitToneSuffix(token: string, mode: "ipa" | "xsampa"): [string, string] {
+  const atom = mode === "ipa" ? IPA_TONE_ATOM : XSAMPA_TONE_ATOM;
+  const m = new RegExp(`^(.+?)((?:${atom})+)$`).exec(token);
+  return m ? [m[1], token.slice(m[1].length)] : [token, ""];
+}
+
+/** Convert syllable bodies, tone suffixes and `)` group annotations. Tone values always become
+ * ASCII digits; `tonePrefix` is `_` for X-SAMPA output and empty for IPA output. */
+function convertChineseBodies(
+  input: string,
+  convertBase: (base: string) => string,
+  mode: "ipa" | "xsampa",
+  tonePrefix: "" | "_",
+): string {
+  const atom = mode === "ipa" ? IPA_TONE_ATOM : XSAMPA_TONE_ATOM;
   let out = "";
   for (let i = 0; i < input.length; ) {
     const ch = input[i];
@@ -168,10 +213,13 @@ function convertChineseBodies(input: string, convertBase: (base: string) => stri
       let j = i;
       while (j < input.length && /\s/.test(input[j])) j++;
       const rest = input.slice(j);
-      const annotation = /^(?:[1-9¹²³⁴⁵⁶⁷⁸⁹˥˦˧˨˩]+(?:[*×@][0-9.]+)?|[*×@][0-9.]+)/.exec(rest);
+      const annotation = new RegExp(`^(?:(?:${atom})+(?:[*×@][0-9.]+)?|[*×@][0-9.]+)`).exec(rest);
       if (annotation) {
-        out += input.slice(i, j) + annotation[0];
-        i = j + annotation[0].length;
+        const text = annotation[0];
+        const speed = /[*×@][0-9.]+$/.exec(text);
+        const tone = speed ? text.slice(0, speed.index) : text;
+        out += input.slice(i, j) + (tone ? tonePrefix + normalizeTone(tone) : "") + (speed?.[0] ?? "");
+        i = j + text.length;
       }
       continue;
     }
@@ -183,19 +231,19 @@ function convertChineseBodies(input: string, convertBase: (base: string) => stri
     let j = i;
     while (j < input.length && !isToneBoundary(input[j]) && input[j] !== ")") j++;
     const token = input.slice(i, j);
-    const [base, tone] = splitChineseTone(token);
-    out += convertBase(base) + tone;
+    const [base, tone] = splitToneSuffix(token, mode);
+    out += convertBase(base) + (tone ? tonePrefix + normalizeTone(tone) : "");
     i = j;
   }
   return out;
 }
 
-/** X-SAMPA → Chinese IPA (tone digits and groups untouched). */
+/** X-SAMPA → Chinese IPA. Tones are written `_`+value in X-SAMPA and become plain digits in IPA. */
 export function xsampaChineseToIpa(input: string): string {
-  return convertChineseBodies(input, xsampaChineseBaseToIpa);
+  return convertChineseBodies(input, xsampaChineseBaseToIpa, "xsampa", "");
 }
 
-/** Chinese IPA → X-SAMPA (tone digits and groups untouched). */
+/** Chinese IPA → X-SAMPA. Tones become `_`+digits to stay distinct from digit vowels. */
 export function ipaChineseToXsampa(input: string): string {
-  return convertChineseBodies(input, ipaChineseBaseToXsampa);
+  return convertChineseBodies(input, ipaChineseBaseToXsampa, "ipa", "_");
 }

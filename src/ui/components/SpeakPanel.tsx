@@ -18,6 +18,7 @@ import { engine } from "../../audio/AudioEngine.ts";
 import { inPlugin } from "../../audio/pluginBridge.ts";
 import { canRecordAudio, AudioClip } from "../../audio/recordAudio.ts";
 import { ipaChineseToXsampa, xsampaChineseToIpa } from "../xsampa.ts";
+import { canonicalIpa } from "../ipaAliases.ts";
 
 // IPA pulmonic consonant chart (rows = manner, columns = place); empty cells are null
 const PLACES = ["Bilabial", "Labiodental", "Dental", "Alveolar", "Postalveolar", "Retroflex", "Palatal", "Velar", "Uvular", "Pharyngeal", "Glottal"];
@@ -188,10 +189,12 @@ export function SpeakRight() {
   const armed = useRef(false);
   useEffect(() => onPlan((p) => setTrans(p?.transcription ?? "")), []);
   const ipaText = useMemo(() => (xsampa ? xsampaChineseToIpa(text) : text), [xsampa, text]);
+  // historical/dialect letters are accepted but planned as their closest supported IPA
+  const engineText = useMemo(() => canonicalIpa(ipaText), [ipaText]);
   // in IPA mode: the symbols in the box that the voice will not say, updated as the text changes
-  const skipped = useMemo(() => (ipa || xsampa ? skippedLines(ipaText) : []), [ipa, xsampa, ipaText]);
+  const skipped = useMemo(() => (ipa || xsampa ? skippedLines(engineText) : []), [ipa, xsampa, engineText]);
   // in the Chinese mode: tone/group/IPA warnings and the effective local values, as the text changes
-  const tone = useMemo(() => (chinese ? checkTone(ipaText, { body, f0, rate }) : null), [chinese, ipaText, body, f0, rate]);
+  const tone = useMemo(() => (chinese ? checkTone(engineText, { body, f0, rate }) : null), [chinese, engineText, body, f0, rate]);
   const shownTrans = chinese && tone ? tone.transcription : trans;
 
   const finishClip = useCallback(async () => {
@@ -234,7 +237,7 @@ export function SpeakRight() {
           setClip(null);
         }
       }
-      const made = await speakText(ipaText, { ipa: xsampa ? false : ipa, chinese, lang, body, rate, f0 });
+      const made = await speakText(engineText, { ipa: xsampa ? false : ipa, chinese, lang, body, rate, f0 });
       if (!made && recorder.current) {
         recorder.current.cancel();
         recorder.current = null;
@@ -256,7 +259,12 @@ export function SpeakRight() {
     speakPhrases([{ segments: tokenizeIpa(`ˈ${vowel}${c}${vowel}`), intonation: "flat" }], { body, rate, f0 });
   };
 
-  const press = () => (speaking ? stopSpeaking() : void speak());
+  const press = () => {
+    // the main button is disabled while the audio starts or the last request is busy
+    if (busy || useStore.getState().starting) return;
+    if (speaking) stopSpeaking();
+    else void speak();
+  };
   const pickLang = (l: Lang) => {
     if (l === lang && !ipa && !chinese) return;
     setLang(l);
@@ -277,7 +285,7 @@ export function SpeakRight() {
           Text is IPA
         </Chip>
         {!inPlugin && (
-          <label className="act-check" title="Use X-SAMPA for the Chinese IPA; tone digits stay as written">
+          <label className="act-check" title="Use X-SAMPA for the Chinese IPA; tone values are written _ + digits">
             <input type="checkbox" checked={xsampa} onChange={(e) => setXsampa(e.target.checked)} />
             <span>X-SAMPA</span>
           </label>
@@ -315,15 +323,20 @@ export function SpeakRight() {
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void speak();
                 e.stopPropagation();
+                if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                // Enter is the Speak button: start, or stop the voice that is playing.
+                // Shift+Enter stays available for a newline (the plugin's one-line-per-note box).
+                if (e.shiftKey) return;
+                e.preventDefault();
+                press();
               }}
               rows={2}
               className={xsampa ? "xsampa" : undefined}
               spellCheck={!ipa && !chinese && !xsampa}
               lang={ipa || chinese || xsampa ? undefined : lang}
               aria-label={xsampa ? "X-SAMPA Chinese tone IPA to speak" : chinese ? "Chinese tone IPA to speak" : ipa ? "IPA to speak" : "Text to speak"}
-              placeholder={xsampa ? "Type Chinese X-SAMPA with tone digits, for example ni25 hAu212" : chinese ? "Type IPA with tone values, for example ni25 hɑu212" : ipa ? "Type IPA, for example ˈhɛloʊ" : inPlugin ? "One line per note" : "Type something for the voice to say"}
+              placeholder={xsampa ? "Type Chinese X-SAMPA with tone values, for example ni_25 hAu_212" : chinese ? "Type IPA with tone values, for example ni25 hɑu212" : ipa ? "Type IPA, for example ˈhɛloʊ" : inPlugin ? "One line per note" : "Type something for the voice to say"}
             />
           </div>
           <div className="say-row">

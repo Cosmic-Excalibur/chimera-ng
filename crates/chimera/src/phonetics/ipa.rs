@@ -24,6 +24,9 @@ const PRECOMPOSED: [(&str, &str); 7] = [("ã", "a\u{303}"), ("õ", "o\u{303}"), 
 /// no audible release: a stop or affricate held closed (IPA U+031A, `k̚`)
 const UNRELEASED: char = '\u{31A}';
 
+/// labialization, the lips rounded and protruded as a second gesture (IPA ʷ, X-SAMPA `_w`)
+const LABIALIZED: char = 'ʷ';
+
 /// Calibrated vowels whose IPA is a base letter plus a combining mark (vowel_data.rs): the
 /// tokenizer composes them, so the calibrated keys can be reached by typing. Only these exact
 /// pairs compose; any other mark on a letter is still reported as unread.
@@ -141,7 +144,7 @@ fn has_sound(sym: &str) -> bool {
 /// dictionary IPA and the voice says the sound they mark, so they are never reported, on any letter
 /// or where no letter precedes them.
 ///
-/// The marks `tokenize_ipa` reads (`ʰ ˭`, a tilde or diaeresis below on a vowel, `ʲ`, `ʱ` where
+/// The marks `tokenize_ipa` reads (`ʰ ˭`, a tilde or diaeresis below on a vowel, `ʲ`, `ʷ`, `ʱ` where
 /// they apply, `̚` on a stop or affricate, and the combining marks that compose the calibrated
 /// vowels `u̠ ʊ̠ ɑ̠ æ̞ u̝`), stress, length, tie bars, spaces and `. , |` are not reported, and neither are
 /// whitespace of other kinds and the transcription delimiters `/ [ ]` (`/ɕiɛ/`, `[ɕiɛ]`). `tokenize_ipa` itself is unchanged and still drops these silently,
@@ -213,6 +216,16 @@ fn tokenize(input: &str, gaps: &mut Gaps) -> Vec<Segment> {
         if ch == 'ʲ' {
             match out.last_mut().filter(|l| consonant(&l.ipa).is_some_and(|c| c.manner != Manner::Glottal)) {
                 Some(last) => last.palatalized = Some(true),
+                None => gaps.ignore(out.last(), ch),
+            }
+            i += 1;
+            continue;
+        }
+        // labialization: the lips round and protrude under the sound; applies to consonants and
+        // vowels. It is a modifier letter, not a phoneme.
+        if ch == LABIALIZED {
+            match out.last_mut().filter(|l| l.ipa != "_" && l.word_end != Some(true)) {
+                Some(last) => last.labialized = Some(true),
                 None => gaps.ignore(out.last(), ch),
             }
             i += 1;

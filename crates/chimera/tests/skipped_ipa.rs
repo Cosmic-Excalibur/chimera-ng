@@ -102,9 +102,8 @@ fn structure_is_not_a_skipped_symbol() {
 
 #[test]
 fn the_three_kinds_together() {
-    // ɔ̃ and ʰ are read; n̥ keeps its letter and loses its ring; ʏ is a letter the tokenizer accepts
-    // and, today, no body has a calibrated vowel for (what it is now is whatever `skipped_ipa("ʏ")`
-    // says, so this holds when it gets one)
+    // ɔ̃ and ʰ are read; n̥ keeps its letter and loses its ring; ʏ now has a calibrated vowel, so
+    // this checks the mark and unknown kinds together.
     let lone = skipped_ipa("ʏ");
     let r = skipped_ipa("bɔ̃ʒuʁ n̥ pʰa ʏ");
     assert_eq!(r, SkippedIpa { unknown: vec![], no_sound: lone.no_sound, ignored_marks: strs(&["n\u{325}"]) });
@@ -138,10 +137,9 @@ fn no_sound_is_derived_not_listed() {
     let mut got: Vec<&str> = r.no_sound.iter().map(String::as_str).collect();
     got.sort_unstable();
     assert_eq!(got, silent);
-    // vowel letters the tokenizer accepts but no body has a calibrated vowel for are in the kind
-    assert!(!silent.is_empty(), "if every letter has a sound now, this kind is empty and the assertions above still hold");
+    // the calibrated set now covers every known letter; the kind is allowed to be empty.
     // and a symbol with a sound is not
-    for ok in ["a", "ɛ", "p", "tʃ", "aɪ", "ɚ"] {
+    for ok in ["a", "ɛ", "p", "tʃ", "aɪ", "ɚ", "ʏ"] {
         assert!(!r.no_sound.contains(&ok.to_string()), "{ok}");
     }
 }
@@ -150,6 +148,6 @@ fn no_sound_is_derived_not_listed() {
 fn warnings_make_one_line_per_kind() {
     let r = skipped_ipa("ɕa˥ n̥");
     assert_eq!(r.warnings(), ["not said: ˥", "mark ignored: n̥"]);
-    assert_eq!(skipped_ipa("ʏ").warnings(), ["no sound yet: ʏ"]);
+    assert!(skipped_ipa("ʏ").warnings().is_empty());
     assert!(SkippedIpa::default().warnings().is_empty());
 }

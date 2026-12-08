@@ -480,6 +480,7 @@ fn make_segments(ipa: &str, body: BodyMix, warnings: &mut Vec<ToneWarning>) -> V
             one.ipa = run;
             one.dur = None;
             one.nasalized = segs[start..i].iter().any(|s| s.nasalized == Some(true)).then_some(true);
+            one.labialized = segs[start..i].iter().any(|s| s.labialized == Some(true)).then_some(true);
             one.breathy = segs[start..i].iter().any(|s| s.breathy == Some(true)).then_some(true);
             one.unreleased = None;
             joined.push(one);
@@ -862,6 +863,7 @@ pub fn plan_tone_speech(text: &str, o: &ToneOptions) -> TonePlan {
                 english_speech: false,
                 tone_speech: true,
                 final_coda_hold: Some(coda_hold),
+                final_phrase: pi + 1 == n_phrases,
                 ..Default::default()
             },
         );

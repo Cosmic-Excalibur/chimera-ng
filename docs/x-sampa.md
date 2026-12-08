@@ -1,112 +1,111 @@
-# X-SAMPA for Chinese tone-IPA
+# X-SAMPA
 
-Speak's Chinese mode accepts IPA plus Chao tone values. An optional **X-SAMPA** checkbox lets the
-same box take ASCII X-SAMPA for the IPA body while **keeping the tone digits and group
-annotations exactly as written**. When the checkbox is on, the textarea uses a code font
-(Consolas, then Cascadia Mono / SFMono-Regular / Menlo / DejaVu Sans Mono, then monospace).
+X-SAMPA is John C. Wells's 1995 ASCII encoding of the IPA. This file is only the notation
+reference: ASCII spelling → IPA. The Chinese input mode, its UI and the tone-value handling are documented separately in the
+workspace notes `docs/chinese-tone-ipa.md`.
 
-The default text is Chinese IPA (`ni25 hɑu212`); its X-SAMPA form is `ni25 hAu212`.
+Rules:
+
+- Match the longest X-SAMPA unit first (`tS`, `dZ`, `s\`` before `t`, `d`, `s`).
+- `_` joins an affricate/double articulation; it is also the prefix of diacritics. The tie bar
+  itself is not written in IPA output.
+- `-` separates a consonant cluster (`t-s`); it is not written in IPA output.
+- Unknown characters are left as they are.
+
+## Consonants
+
+```text
+p p    b b    t t    d d    c c    J\ ɟ   k k    g g    q q    G\ ɢ   ? ʔ   >\ ʡ
+m m    F ɱ    n n    n\` ɳ   J ɲ    N ŋ    N\ ɴ
+p\ ɸ   B β    f f    v v    T θ    D ð
+t\` ʈ   d\` ɖ
+s s    z z    S ʃ    Z ʒ    s\` ʂ   z\` ʐ   s\ ɕ   z\ ʑ
+C ç    j\ ʝ   x x    G ɣ    x\ ɣ   X χ    R ʁ
+X\ ħ   ?\ ʕ   h h    h\ ɦ   H\ ʜ   <\ ʢ
+K ɬ    K\ ɮ   v\ ʋ   P ʋ    r\ ɹ   r\` ɻ   j j    M\ ɰ
+l l    l\ ɺ   l\` ɭ   L ʎ    L\ ʟ    4 ɾ    r r    r` ɽ
+B\ ʙ   R\ ʀ   H ɥ    W ʍ    w w    5 ɫ
+O\ ʘ   |\ ǀ   !\ ǃ   =\ ǂ   |\|\` ǁ
+b_< ɓ  d_< ɗ  J\_< ʄ  g_< ɠ  G\_< ʛ
+_>  ʼ  (ejective diacritic; e.g. p_> pʼ)
+```
+
+`ȶ ȡ ȵ ȴ` are pre-1920s alveolo-palatal "curly-tail" letters; the Chinese extensions below give
+their ASCII spellings.
+
+## Vowels
+
+```text
+i i    I ɪ    e e    E ɛ    { æ    a a    A ɑ    O ɔ    o o
+U ʊ    u u    y y    Y ʏ    2 ø    9 œ    & ɶ
+@ ə    @\ ɘ   @\` ɚ   3 ɜ    3\ ɞ   3\` ɝ
+V ʌ    6 ɐ    7 ɤ    8 ɵ    M ɯ    1 ɨ    } ʉ    Q ɒ
+```
+
+## Diacritics
+
+```text
+_N  ̼    _d  ̪    _a  ̺    _m  ̻
+_+  ̟    _-  ̠    _r  ̝    _o  ̞
+_t  ̤    _0  ̥    _v  ̬    _k  ̰
+_h  ʰ    _n  ⁿ    _l  ˡ    _}  ̚
+_w  ʷ    _O  ̹    _c  ̜
+_=  ̩    _^  ̯
+_j  ʲ    _G  ˠ    _e  ˠ    _?\ ˤ    _?  ˀ
+_~  ̃    `   ˞
+_A  ̘    _q  ̙
+_X  ̆    _"  ̈
+```
+
+## Suprasegmentals
+
+```text
+:  ː      :\  ˑ      ::  ːː
+"  ˈ      %   ˌ
+-\ ‿
+_T 5  _H 4  _M 3  _L 2  _B 1
+_R 15  _F 51  _R_F 343
+!  ꜜ      ^  ꜛ
+<R> ↗     <F> ↘
+```
+
+## Chinese extensions
+
+The 1995 table has no `ȶ ȡ ȴ ȵ`, `ᴀ ᴇ ᴏ`, `ɿ ʅ`, `ʮ ʯ`, or their syllabic/devoiced variants. The
+Chinese mode uses `^` as the extension marker:
+
+```text
+t^ ȶ    d^ ȡ    n^ ȵ    l^ ȴ
+A^ ᴀ    E^ ᴇ    O^ ᴏ
+1^ ɿ    2^ ʅ
+1^w ʮ   2^w ʯ
+1^_= ɿ̩  2^_= ʅ̩
+z_= z̩   z\`_= ʐ̩
+1^_0 ɿ̥  2^_0 ʅ̥
+@\` ɚ
+```
+
+- `1` and `2` without `^` remain standard X-SAMPA `ɨ` and `ø`.
+- `1^`/`2^` are the apical vowels; `1^w`/`2^w` their rounded counterparts.
+- `1^_=`, `2^_=`, `z_=`, ``z\`_=`` are the syllabic/fricativised transcriptions; `1^_0`/`2^_0` are
+  the devoiced variants.
+- `A^`/`E^`/`O^` are the small-cap "between" vowels.
+- The `^` composites take precedence over a bare `^` (upstep).
+
+When several spellings are equivalent, the converter outputs the primary one: `v\` (not `P`),
+`G` (not `x\`), `_G` (not `_e`), `_j` (not `'`), `_~` (not `~`). `t_s` and `t-s` lose the
+optional tie bar/separator. The alternatives still parse to the same IPA.
+
+Chinese tone values are written `_` + value at the **end of a syllable**: `ni_25`, `s\`2^_51`,
+`)_51`. This is a CHIMERA extension, not standard X-SAMPA; a bare digit is a base symbol
+(`1` = ɨ, `2` = ø, `3` = ɜ, `4` = ɾ, `5` = ɫ, …), so unprefixed digits are never tones. The
+standard X-SAMPA tone marks `_T/_H/_M/_L/_B/_R/_F/_R_F` remain available.
 
 ## Sources
-
-The converter follows John C. Wells's X-SAMPA (1995) and the 1993 IPA chart:
 
 - Wells, *Computer-coding the IPA: a proposed extension of SAMPA*:
   <http://www.phon.ucl.ac.uk/home/sampa/x-sampa.htm>
 - Wells, PDF revision: <http://www.phon.ucl.ac.uk/home/sampa/ipasam-x.pdf>
-- espeak-ng's X-SAMPA table (cross-check):
+- espeak-ng X-SAMPA table (cross-check):
   <https://github.com/espeak-ng/espeak-ng/blob/master/docs/phonemes/xsampa.md>
 - <https://en.wikipedia.org/wiki/X-SAMPA>
-
-Implementation: `src/ui/xsampa.ts` (`xsampaToIpa`, `xsampaChineseToIpa`);
-unit cases: `tests/xsampa.test.ts`.
-
-## What is covered
-
-- The 1993 consonant chart: stops, nasals, fricatives, lateral fricatives, approximants, flaps,
-  trills, clicks, implosives and ejectives, including `s\\`` ʂ, `s\\` ɕ, `r\\`` ɻ, `L\\` ʟ, …
-- The vowel chart: `i I e E { a A O o U u y Y 2 9 & @ 3 V 6 7 8 M 1 } Q`, plus `@\\` ɘ,
-  `@\\`` ɚ, `3\\` ɞ, `3\\`` ɝ.
-- Diacritics: aspiration, voicing/devoicing, breathy/creaky, nasalization, palatalization,
-  velarization, pharyngealization, rounding, syllabicity, releases, tongue root, etc.
-- Stress (`"`/`%`), length (`:`/`:\\`/`::`), linking (`-\\`), tone letters (`_T`–`_B`, `_R`,
-  `_F`, `_R_F`), downstep/upstep and intonation arrows.
-- The tie bar `_` and cluster separator `-` are removed; `t_s`/`t-s` both become `ts`, and
-  `tS` becomes `tʃ`.
-
-## Chinese tone syntax
-
-`xsampaChineseToIpa` scans the Chinese tone-IPA syntax and converts only the syllable bodies:
-
-| Input (X-SAMPA) | Output (IPA) |
-|---|---|
-| `ni25 hAu212` | `ni25 hɑu212` |
-| `(ni25 hAu212)51` | `(ni25 hɑu212)51` |
-| `(ni25 hAu212)51*1.2` | `(ni25 hɑu212)51*1.2` |
-| ``(s\`2^51 pA55)51`` | `(ʂʅ51 pɑ55)51` |
-
-- Tone digits are trailing `[1-9]+` per syllable and are copied unchanged.
-- Group annotations after `)` — tone digits, `*1.2`, `@1.2`, `×0.8`, superscript tone values —
-  are copied unchanged.
-- The syllable body is converted with the X-SAMPA table above. `hAu` becomes `hɑu`; `A` is ɑ.
-- The Chinese parser then applies tones, groups, speed and the group-tone override as usual.
-- The X-SAMPA checkbox is for the **IPA body only**; the tone values are still the Chinese mode's
-  five-level digits.
-
-## Chinese extensions for 舌尖元音 and 日母
-
-The 1995 X-SAMPA table has no `ɿ`, `ʅ` or `ȵ`. The Chinese mode adds three unambiguous spellings;
-`^` is the extension marker, so they cannot be confused with tone digits:
-
-| IPA | X-SAMPA | Name |
-|---|---|---|
-| `ɿ` | `1^` | apical dental vowel (zi/ci/si) |
-| `ʅ` | `2^` | apical retroflex vowel (zhi/chi/shi/ri) |
-| `ȵ` | `n^` | alveolo-palatal nasal (日母) |
-
-Examples:
-
-| IPA | X-SAMPA |
-|---|---|
-| `ʂʅ51` | ``s\`2^51`` |
-| `ȵi25` | `n^i25` |
-| `ɿ55` | `1^55` |
-| `tsɿ55` | `ts1^55` |
-
-`1` and `2` without `^` remain the standard X-SAMPA ɨ and ø. For ɨ/ø in the Chinese mode, write the
-IPA letters (or the standard `1`/`2`); the converter leaves them as ɨ/ø. This keeps the Chinese
-apical vowels distinct from the standard central vowels.
-
-## Bidirectional conversion
-
-The checkbox is not a one-way view:
-
-- **Checking it** converts the current IPA body to X-SAMPA (`ipaChineseToXsampa`), so
-  `ni25 hɑu212` becomes `ni25 hAu212`.
-- **Unchecking it** converts the X-SAMPA body back to IPA (`xsampaChineseToIpa`), so
-  `ni25 hAu212` returns to `ni25 hɑu212`.
-- Tone digits and group annotations are copied in both directions.
-- The same conversion runs when leaving the Chinese mode or turning on `Text is IPA`, so the box
-  never holds one encoding while the planner reads the other.
-- The general (non-Chinese) `ipaToXsampa` is also available in `src/ui/xsampa.ts` for tests and
-  other callers.
-
-## UI behaviour
-
-- Speak → Chinese mode → **X-SAMPA** checkbox. Checking it turns Chinese on if needed; unchecking
-  converts the current X-SAMPA body back to IPA and leaves the Chinese mode on.
-- The checkbox is a real `<input type="checkbox">` (not a chip) next to the Chinese chip.
-- While checked, the textarea has `.xsampa` and the code-font stack above.
-- The mode is saved with the Speak settings (`chimera-ng-speech`) and carried in share links as
-  `xsampa=1` together with `chinese=1`.
-- The plugin does not show the X-SAMPA checkbox; the web is the supported surface.
-- Turning on `Text is IPA` or leaving the Chinese mode converts the X-SAMPA body to IPA, so the
-  text is never silently reread in the wrong encoding.
-
-## Limits
-
-- Not every IPA symbol in the table is in CHIMERA's phoneme inventory; the normal `Not said` /
-  `No sound yet` diagnostics expose the gap instead of approximating it.
-- The converter is a text transform; it does not add new phonemes or gestures to the engine.
-- The Chinese tone values are five-level digits (plus groups), not X-SAMPA tone letters. X-SAMPA
-  `_T` … `_B` are converted to IPA tone letters for non-Chinese use.
