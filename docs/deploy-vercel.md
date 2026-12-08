@@ -6,9 +6,12 @@
 
 # Deploying CHIMERA on Vercel
 
-The repository is ready for Vercel: `vercel.json` points at `scripts/vercel-build.sh`, which builds
-the Rust wasm engine and then the Vite app. Import the GitHub repo in Vercel and deploy; no
-environment variables are required.
+The Vercel build is ready: `vercel.json` points at `scripts/vercel-build.sh`, which builds
+the Rust wasm engine and then the Vite app. No environment variables are required.
+
+The current GitHub repository uses **SHA-256** Git objects, which Vercel's Git importer cannot
+clone. Use **A. Vercel CLI** below (fastest), or recreate the repository with SHA-1 (B). The
+Git-integration steps under "Deploy" apply only once the repository is SHA-1.
 
 ## Project settings
 
@@ -42,8 +45,19 @@ Vercel's cache where possible.
 
 ## Deploy
 
-1. Push `main` to `https://github.com/Cosmic-Excalibur/chimera-ng`.
-2. In Vercel: **Add New → Project**, import the repository.
+### A. Vercel CLI (works with this SHA-256 repository)
+
+1. From the project root: `npx vercel login`.
+2. `npx vercel link` and choose the project.
+3. `npx vercel --prod`.
+
+The CLI uploads the source and runs `vercel.json` / `scripts/vercel-build.sh` on Vercel; no Git
+clone is involved. `.vercelignore` keeps local build products and recordings out of the upload.
+
+### B. Git integration (SHA-1 repository only)
+
+1. Push `main` to a **SHA-1** GitHub repository.
+2. In Vercel: **Add New → Project**, import that repository.
 3. Confirm **Framework Preset: Vite**, **Root Directory: .**, and that `vercel.json` is detected.
 4. Deploy. Vercel runs `npm ci`, then `bash scripts/vercel-build.sh`.
 5. After the first deploy, every push to `main` redeploys.
