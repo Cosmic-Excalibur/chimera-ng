@@ -17,6 +17,7 @@ import { V } from "../colors.ts";
 import { engine } from "../../audio/AudioEngine.ts";
 import { inPlugin } from "../../audio/pluginBridge.ts";
 import { canRecordAudio, AudioClip } from "../../audio/recordAudio.ts";
+import { xsampaToIpa } from "../xsampa.ts";
 
 // IPA pulmonic consonant chart (rows = manner, columns = place); empty cells are null
 const PLACES = ["Bilabial", "Labiodental", "Dental", "Alveolar", "Postalveolar", "Retroflex", "Palatal", "Velar", "Uvular", "Pharyngeal", "Glottal"];
@@ -160,10 +161,17 @@ export function SpeakRight() {
   const lang = useSing((s) => s.lang);
   const setLang = useSing((s) => s.setLang);
   // kept in a store, so the plugin saves them with the project and reads them on the audio thread
-  const { text, ipa, chinese, rate, edit } = useSpeech();
+  const { text, ipa, chinese, xsampa, rate, edit } = useSpeech();
   const setText = (v: string) => edit({ text: v });
-  const setIpa = (v: boolean) => edit({ ipa: v, ...(v ? { chinese: false } : {}) });
-  const setChinese = (v: boolean) => edit({ chinese: v, ...(v ? { ipa: false } : {}) });
+  const setIpa = (v: boolean) => {
+    if (v) edit({ ipa: true, xsampa: false, chinese: false, ...(xsampa ? { text: xsampaToIpa(text) } : {}) });
+    else edit({ ipa: false, xsampa: false });
+  };
+  const setXsampa = (v: boolean) => {
+    if (v) edit({ xsampa: true, ipa: true, chinese: false });
+    else edit({ xsampa: false, text: xsampaToIpa(text), ipa: true, chinese: false });
+  };
+  const setChinese = (v: boolean) => edit({ chinese: v, xsampa: false, ...(v ? { ipa: false } : {}) });
   const setRate = (v: number) => edit({ rate: v });
   const [busy, setBusy] = useState(false);
   const [trans, setTrans] = useState(currentPlan()?.transcription ?? "");
@@ -175,8 +183,9 @@ export function SpeakRight() {
   /** the speech has actually started since the clip was opened: now its end may close the clip */
   const armed = useRef(false);
   useEffect(() => onPlan((p) => setTrans(p?.transcription ?? "")), []);
+  const ipaText = useMemo(() => (xsampa ? xsampaToIpa(text) : text), [xsampa, text]);
   // in IPA mode: the symbols in the box that the voice will not say, updated as the text changes
-  const skipped = useMemo(() => (ipa && !chinese ? skippedLines(text) : []), [ipa, chinese, text]);
+  const skipped = useMemo(() => (ipa || xsampa ? skippedLines(ipaText) : []), [ipa, xsampa, ipaText]);
   // in the Chinese mode: tone/group/IPA warnings and the effective local values, as the text changes
   const tone = useMemo(() => (chinese ? checkTone(text, { body, f0, rate }) : null), [chinese, text, body, f0, rate]);
   const shownTrans = chinese && tone ? tone.transcription : trans;
@@ -221,7 +230,7 @@ export function SpeakRight() {
           setClip(null);
         }
       }
-      const made = await speakText(text, { ipa, chinese, lang, body, rate, f0 });
+      const made = await speakText(ipaText, { ipa: xsampa ? true : ipa, chinese, lang, body, rate, f0 });
       if (!made && recorder.current) {
         recorder.current.cancel();
         recorder.current = null;
@@ -247,7 +256,7 @@ export function SpeakRight() {
   const pickLang = (l: Lang) => {
     if (l === lang && !ipa && !chinese) return;
     setLang(l);
-    edit({ ipa: false, chinese: false });
+    edit({ ipa: false, chinese: false, xsampa: false });
   };
 
   return (
@@ -259,9 +268,14 @@ export function SpeakRight() {
         </div>
         {/* the plugin reads Latin script as English (other scripts by their own front ends) */}
         {!inPlugin && <LangPick value={lang} onChange={pickLang} off={ipa || chinese} />}
-        <Chip on={ipa} onClick={() => setIpa(!ipa)}>
+        <Chip on={ipa && !xsampa} onClick={() => setIpa(!(ipa && !xsampa))}>
           Text is IPA
         </Chip>
+        {!inPlugin && (
+          <Chip on={xsampa} onClick={() => setXsampa(!xsampa)} title="X-SAMPA (ASCII IPA) input">
+            X-SAMPA
+          </Chip>
+        )}
         {!inPlugin && (
           <Chip on={chinese} onClick={() => setChinese(!chinese)}>
             汉语
@@ -299,10 +313,11 @@ export function SpeakRight() {
                 e.stopPropagation();
               }}
               rows={2}
-              spellCheck={!ipa && !chinese}
-              lang={ipa || chinese ? undefined : lang}
-              aria-label={chinese ? "Chinese tone IPA to speak" : ipa ? "IPA to speak" : "Text to speak"}
-              placeholder={chinese ? "Type IPA with tone values, for example ni25 hɑu212" : ipa ? "Type IPA, for example ˈhɛloʊ" : inPlugin ? "One line per note" : "Type something for the voice to say"}
+              className={xsampa ? "xsampa" : undefined}
+              spellCheck={!ipa && !chinese && !xsampa}
+              lang={ipa || chinese || xsampa ? undefined : lang}
+              aria-label={xsampa ? "X-SAMPA to speak" : chinese ? "Chinese tone IPA to speak" : ipa ? "IPA to speak" : "Text to speak"}
+              placeholder={xsampa ? "Type X-SAMPA, for example \"hEloU" : chinese ? "Type IPA with tone values, for example ni25 hɑu212" : ipa ? "Type IPA, for example ˈhɛloʊ" : inPlugin ? "One line per note" : "Type something for the voice to say"}
             />
           </div>
           <div className="say-row">

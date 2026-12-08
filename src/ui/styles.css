@@ -2011,6 +2011,12 @@ input[type="range"]::-moz-range-thumb {
   line-height: 1.35;
 }
 
+.say textarea.xsampa {
+  font-family: Consolas, "Cascadia Mono", "SFMono-Regular", Menlo, "DejaVu Sans Mono", monospace;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
 .say textarea:focus {
   outline: none;
   border-color: var(--blue-dim);

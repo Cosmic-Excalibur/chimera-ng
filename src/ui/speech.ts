@@ -23,35 +23,39 @@ interface SpeechState {
   ipa: boolean;
   /** the text is Chinese tone-IPA (tone values, groups, equal syllable slots) */
   chinese: boolean;
+  /** the text is X-SAMPA; converted to IPA before planning, shown in a code font */
+  xsampa: boolean;
   rate: number;
   /** in the plugin: the lines a note says, and the next one */
   lines: string[];
   cursor: number;
-  edit: (e: { text?: string; ipa?: boolean; chinese?: boolean; rate?: number }) => void;
+  edit: (e: { text?: string; ipa?: boolean; chinese?: boolean; xsampa?: boolean; rate?: number }) => void;
   setCursor: (i: number) => void;
 }
 
 const SPEECH_KEY = "chimera-ng-speech";
 
 /** The first visit opens on the Chinese tone example; the plugin's box is its project's. */
-function defaultSpeech(): { text: string; ipa: boolean; chinese: boolean; rate: number } {
+function defaultSpeech(): { text: string; ipa: boolean; chinese: boolean; xsampa: boolean; rate: number } {
   return inPlugin
-    ? { text: "Hello. Can you hear me?", ipa: false, chinese: false, rate: 1 }
-    : { text: "ni25 hɑu212", ipa: false, chinese: true, rate: 1 };
+    ? { text: "Hello. Can you hear me?", ipa: false, chinese: false, xsampa: false, rate: 1 }
+    : { text: "ni25 hɑu212", ipa: false, chinese: true, xsampa: false, rate: 1 };
 }
 
 /** The last text/mode/rate this browser said (Sing keeps its own the same way). */
-function keptSpeech(): { text: string; ipa: boolean; chinese: boolean; rate: number } {
+function keptSpeech(): { text: string; ipa: boolean; chinese: boolean; xsampa: boolean; rate: number } {
   const d = defaultSpeech();
   if (inPlugin) return d;
   try {
     const k = JSON.parse(localStorage.getItem(SPEECH_KEY) ?? "null") as Partial<typeof d> | null;
     if (!k) return d;
-    const chinese = typeof k.chinese === "boolean" ? k.chinese : d.chinese;
+    const xsampa = typeof k.xsampa === "boolean" ? k.xsampa : d.xsampa;
+    const chinese = xsampa ? false : typeof k.chinese === "boolean" ? k.chinese : d.chinese;
     return {
       text: typeof k.text === "string" ? k.text : d.text,
-      ipa: chinese ? false : typeof k.ipa === "boolean" ? k.ipa : d.ipa,
+      ipa: xsampa ? true : chinese ? false : typeof k.ipa === "boolean" ? k.ipa : d.ipa,
       chinese,
+      xsampa,
       rate: typeof k.rate === "number" && k.rate >= 0.5 && k.rate <= 1.8 ? k.rate : d.rate,
     };
   } catch {
@@ -65,11 +69,12 @@ export const useSpeech = create<SpeechState>((set) => ({
   text: atLoad.text,
   ipa: atLoad.ipa,
   chinese: atLoad.chinese,
+  xsampa: atLoad.xsampa,
   rate: atLoad.rate,
   lines: [],
   cursor: 0,
   edit: (e) => {
-    set(e);
+    set((s) => ({ ...s, ...e, ...(e.xsampa ? { ipa: true, chinese: false } : {}) }));
     // v1: the plugin's Speak is English/IPA only; do not send the web-only mode to it
     if (inPlugin) engine.pluginSpeech({ text: e.text, ipa: e.ipa, rate: e.rate });
   },
@@ -81,9 +86,9 @@ export const useSpeech = create<SpeechState>((set) => ({
 
 useSpeech.subscribe((s, p) => {
   if (inPlugin) return;
-  if (s.text === p.text && s.ipa === p.ipa && s.chinese === p.chinese && s.rate === p.rate) return;
+  if (s.text === p.text && s.ipa === p.ipa && s.chinese === p.chinese && s.xsampa === p.xsampa && s.rate === p.rate) return;
   try {
-    localStorage.setItem(SPEECH_KEY, JSON.stringify({ text: s.text, ipa: s.ipa, chinese: s.chinese, rate: s.rate }));
+    localStorage.setItem(SPEECH_KEY, JSON.stringify({ text: s.text, ipa: s.ipa, chinese: s.chinese, xsampa: s.xsampa, rate: s.rate }));
   } catch {
     // not kept: the session still works
   }

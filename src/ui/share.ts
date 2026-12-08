@@ -63,11 +63,12 @@ export function applyQuery(): void {
   const text = q.get("text");
   const ipa = q.get("ipa") === "1";
   const chinese = q.get("chinese") === "1";
+  const xsampa = q.get("xsampa") === "1";
   const rate = num(q.get("rate"));
-  if (text !== null || ipa || chinese || rate !== null) {
+  if (text !== null || ipa || chinese || xsampa || rate !== null) {
     useSpeech.getState().edit({
       ...(text !== null ? { text } : {}),
-      ...(chinese ? { chinese: true, ipa: false } : ipa ? { ipa: true, chinese: false } : {}),
+      ...(xsampa ? { xsampa: true, ipa: true, chinese: false } : chinese ? { chinese: true, xsampa: false, ipa: false } : ipa ? { ipa: true, xsampa: false, chinese: false } : {}),
       ...(rate !== null ? { rate: clamp(rate, 0.5, 1.8) } : {}),
     });
   }
@@ -129,6 +130,7 @@ export function shareUrl(): string {
     q.set("text", sp.text);
     q.set("ipa", sp.ipa ? "1" : "0");
     q.set("chinese", sp.chinese ? "1" : "0");
+    q.set("xsampa", sp.xsampa ? "1" : "0");
     q.set("rate", String(sp.rate));
   } else if (s.mode === "sing") {
     q.set("lyrics", sg.lyrics);
