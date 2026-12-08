@@ -169,3 +169,16 @@ describe("labialization", () => {
     expect(xsampaChineseToIpa("k_w_55")).toBe("kʷ55");
   });
 });
+
+describe("Yangzhou and Nanchang 有", () => {
+  test("iu / iɤɯ and their X-SAMPA spellings", () => {
+    expect(ipaToXsampa("iɤɯ")).toBe("i7M");
+    expect(xsampaToIpa("i7M")).toBe("iɤɯ");
+    expect(ipaToXsampa("iu")).toBe("iu");
+    expect(xsampaToIpa("iu")).toBe("iu");
+    expect(ipaChineseToXsampa("iɤɯ44")).toBe("i7M_44");
+    expect(xsampaChineseToIpa("i7M_44")).toBe("iɤɯ44");
+    expect(ipaChineseToXsampa("iu213")).toBe("iu_213");
+    expect(xsampaChineseToIpa("iu_213")).toBe("iu213");
+  });
+});

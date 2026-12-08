@@ -101,6 +101,10 @@ pub fn expand(ipa: &str) -> Option<&'static [&'static str]> {
         "iu̝" => &["i", "u̝"],
         "ey" => &["e", "y"],
         "iy" => &["i", "y"],
+        // Nanchang 有 [iu] and Yangzhou 有 [iɤɯ]: the Chinese tone parser joins the vowel run, and
+        // these entries let the planner expand it into calibrated vowels.
+        "iu" => &["i", "u"],
+        "iɤɯ" => &["i", "ɤ", "ɯ"],
         "ɚ" => &["ɝ"],
         // rising diphthongs: a short close glide into the main vowel (Mandarin's medials: 话 ua,
         // 天 iɛ, 学 yɛ), written as one nucleus so the glide sings on the beat, inside the note
@@ -144,7 +148,7 @@ pub fn expand(ipa: &str) -> Option<&'static [&'static str]> {
 
 /// A rising nucleus (a rising diphthong or a triphthong): its first part is a short glide.
 pub fn is_rising(ipa: &str) -> bool {
-    matches!(ipa, "ia" | "iɛ" | "iɑ" | "iʊ" | "ua" | "uo" | "uɑ" | "uə" | "yɛ" | "uɔ" | "əɝ" | "aɝ" | "iaʊ" | "iəʊ" | "uaɪ" | "ueɪ" | "u̠a" | "u̠ɔ" | "u̠ɑ" | "u̠ə" | "u̠aɪ" | "u̠eɪ" | "iʊ̠" | "iaʊ̠" | "iəʊ̠")
+    matches!(ipa, "ia" | "iɛ" | "iɑ" | "iʊ" | "ua" | "uo" | "uɑ" | "uə" | "yɛ" | "uɔ" | "əɝ" | "aɝ" | "iaʊ" | "iəʊ" | "uaɪ" | "ueɪ" | "u̠a" | "u̠ɔ" | "u̠ɑ" | "u̠ə" | "u̠aɪ" | "u̠eɪ" | "iʊ̠" | "iaʊ̠" | "iəʊ̠" | "iu" | "iɤɯ")
 }
 
 /// A rising nucleus's on-glide (its first part), sung short at the note's start.
