@@ -1,7 +1,9 @@
 //! Affricates are one segment: the retroflex ʈʂ/ɖʐ and their tie-bar forms must not split into a
 //! stop + fricative. Their Chinese onset duration must match ts/tɕ/tʃ/pf, not ʈ+ʂ.
 use chimera::anatomy::human::BodyMix;
+use chimera::phonetics::inventory::{Manner, affricates};
 use chimera::phonetics::ipa::tokenize_ipa;
+use chimera::phonetics::planner::{PlanOptions, plan_utterance};
 use chimera::phonetics::tone_ipa::{ToneOptions, plan_tone_speech};
 
 #[test]
@@ -44,4 +46,23 @@ fn t_retroflex_is_the_canonical_affricate() {
     let segs = tokenize_ipa("tʂɑ");
     assert_eq!(segs.len(), 2);
     assert_eq!(segs[0].ipa, "tʂ");
+}
+
+#[test]
+fn every_inventory_affricate_is_one_segment_with_an_affricate_duration() {
+    let defs: Vec<_> = affricates().into_iter().filter(|p| p.manner == Manner::Affricate).collect();
+    assert!(defs.len() >= 50, "audit every affricate in the inventory: {}", defs.len());
+    for p in defs {
+        let segs = tokenize_ipa(&format!("{}ɑ", p.ipa));
+        assert_eq!(segs.len(), 2, "{}: {segs:?}", p.ipa);
+        assert_eq!(segs[0].ipa, p.ipa, "{}: {segs:?}", p.ipa);
+        let plan = plan_utterance(&segs, &PlanOptions { body: BodyMix::MALE, t0: 0.05, f0: Some(110.0), ..Default::default() });
+        let c = plan.segments.iter().find(|s| s.ipa == p.ipa).unwrap_or_else(|| panic!("{}: no segment", p.ipa));
+        let d = c.t1 - c.t0;
+        assert!((0.09..=0.16).contains(&d), "{}: {d:.3} s", p.ipa);
+    }
+    // The plain stop and fricative are not affricates and may be shorter/longer.
+    let t = plan_utterance(&tokenize_ipa("ˈtɑ"), &PlanOptions { body: BodyMix::MALE, t0: 0.05, f0: Some(110.0), ..Default::default() });
+    let tc = t.segments.iter().find(|s| s.ipa == "t").expect("t");
+    assert!(tc.t1 - tc.t0 < 0.10, "t {:.3}", tc.t1 - tc.t0);
 }

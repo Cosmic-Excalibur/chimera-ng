@@ -7,8 +7,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 const VOWEL_CHARS: &str = "iyɨʉɯuɪʏʊeøɘɵɤoəɛœɜɞʌɔæɐaɶɑɒɝɚɿʅ";
-const MULTI: [&str; 14] = ["tʃ", "dʒ", "ts", "dz", "pf", "tɕ", "dʑ", "tʂ", "dʐ", "aɪ", "aʊ", "ɔɪ", "eɪ", "oʊ"];
-const ALIASES: [(&str, &str); 7] = [("ʈʂ", "tʂ"), ("ɖʐ", "dʐ"), ("ɡ", "g"), ("ʧ", "tʃ"), ("ʤ", "dʒ"), ("r̥", "r"), ("ɐ̯", "ɐ")];
+const MULTI: [&str; 62] = ["tʃ", "dʒ", "ts", "dz", "pf", "tɕ", "dʑ", "tʂ", "dʐ", "aɪ", "aʊ", "ɔɪ", "eɪ", "oʊ", "t̪s̪", "d̪z̪", "pɸ", "bβ", "b̪v", "t̪θ", "d̪ð", "tɻ̝̊", "dɻ̝", "cç", "ɟʝ", "kx", "gɣ", "qχ", "ɢʁ", "ʡħ", "ʡʕ", "ʔh", "tɬ", "dɮ", "ʈꞎ", "ɖ𝼅", "c𝼆", "ɟʎ̝", "k𝼄", "gʟ̝", "pʙ̥", "bʙ", "tr̥", "dr", "ʈɽ̊", "ɖɽ", "ʡʜ", "ʡʢ", "ps", "bz", "pʃ", "bʒ", "ks", "gz", "kʃ", "gʒ", "bv", "t̪ʙ̥", "d̪ʙ", "t̪r̥", "d̪r", "kʟ̝̊"];
+const ALIASES: [(&str, &str); 11] = [("t̠ʃ", "tʃ"), ("d̠ʒ", "dʒ"), ("t̠ɕ", "tɕ"), ("d̠ʑ", "dʑ"), ("p̪f", "pf"), ("ʈʂ", "tʂ"), ("ɖʐ", "dʐ"), ("ɡ", "g"), ("ʧ", "tʃ"), ("ʤ", "dʒ"), ("ɐ̯", "ɐ")];
 
 /// combining tilde and combining diaeresis below: the vowel before them is nasalized, breathy
 const NASALIZED: char = '\u{303}';
@@ -344,7 +344,7 @@ fn tokenize(input: &str, gaps: &mut Gaps) -> Vec<Segment> {
 }
 
 fn consonant(ipa: &str) -> Option<&'static PhonemeDef> {
-    super::inventory::consonants().iter().find(|c| c.ipa == ipa)
+    super::inventory::consonants_all().find(|c| c.ipa == ipa)
 }
 
 fn is_vowel_token(tok: &str) -> bool {

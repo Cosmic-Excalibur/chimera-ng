@@ -125,7 +125,7 @@ fn no_sound_is_derived_not_listed() {
         .iter()
         .copied()
         .filter(|s| {
-            let voiced = [BodyMix::MALE, BodyMix::FEMALE, BodyMix::CHILD].into_iter().any(|b| is_vowel(s, b)) || chimera::phonetics::inventory::consonant_symbols().contains(s);
+            let voiced = [BodyMix::MALE, BodyMix::FEMALE, BodyMix::CHILD].into_iter().any(|b| is_vowel(s, b)) || chimera::phonetics::inventory::consonants_all().any(|p| p.ipa == *s);
             !voiced
         })
         .collect();

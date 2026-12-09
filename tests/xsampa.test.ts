@@ -195,3 +195,16 @@ describe("retroflex affricates", () => {
     expect(xsampaToIpa("ts\\`A")).toBe("tʂɑ");
   });
 });
+
+describe("all affricates", () => {
+  test("each inventory affricate round-trips through X-SAMPA", () => {
+    const pairs: Array<[string, string]> = [
+      ["tʂ", "ts\\`"], ["tɕ", "ts\\"], ["dʐ", "dz\\`"], ["dʑ", "dz\\"],
+      ["ts", "ts"], ["dz", "dz"], ["tʃ", "tS"], ["dʒ", "dZ"], ["pf", "pf"],
+    ];
+    for (const [ipa, x] of pairs) {
+      expect(ipaToXsampa(ipa)).toBe(x);
+      expect(xsampaToIpa(x)).toBe(ipa);
+    }
+  });
+});

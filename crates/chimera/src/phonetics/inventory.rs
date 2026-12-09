@@ -250,13 +250,70 @@ fn base() -> Vec<PhonemeDef> {
 
 type CalTable = BTreeMap<String, BTreeMap<String, ArticPatch>>;
 
+fn extra_affricates() -> Vec<PhonemeDef> {
+    let t = |a: Tg| tg(a, NONE);
+    let epi = || t(&[(Root, -0.9), (TbX, 1.3), (TbY, 6.2)]);
+    vec![
+        c("t̪s̪", "voiceless dental sibilant affricate", M::Affricate, Voiceless, "dental", t(DENT_STOP), &TIP, 0.14).rel("s"),
+        c("d̪z̪", "voiced dental sibilant affricate", M::Affricate, Voiced, "dental", t(DENT_STOP), &TIP, 0.12).rel("z"),
+        c("pɸ", "voiceless bilabial non-sibilant affricate", M::Affricate, Voiceless, "bilabial", t(BILABIAL), &LIPS, 0.14).rel("ɸ"),
+        c("bβ", "voiced bilabial non-sibilant affricate", M::Affricate, Voiced, "bilabial", t(BILABIAL), &LIPS, 0.12).rel("β"),
+        c("b̪v", "voiced labiodental non-sibilant affricate", M::Affricate, Voiced, "labiodental", t(BILABIAL), &LIPS, 0.12).rel("v"),
+        c("t̪θ", "voiceless dental non-sibilant affricate", M::Affricate, Voiceless, "dental", t(DENT_STOP), &TIP, 0.14).rel("θ"),
+        c("d̪ð", "voiced dental non-sibilant affricate", M::Affricate, Voiced, "dental", t(DENT_STOP), &TIP, 0.12).rel("ð"),
+        c("tɻ̝̊", "voiceless retroflex non-sibilant affricate", M::Affricate, Voiceless, "retroflex", t(RETRO_STOP), TIP_CURL, 0.14).rel("ɻ"),
+        c("dɻ̝", "voiced retroflex non-sibilant affricate", M::Affricate, Voiced, "retroflex", t(RETRO_STOP), TIP_CURL, 0.12).rel("ɻ"),
+        c("cç", "voiceless palatal non-sibilant affricate", M::Affricate, Voiceless, "palatal", t(PAL_STOP), &BODY, 0.14).rel("ç"),
+        c("ɟʝ", "voiced palatal non-sibilant affricate", M::Affricate, Voiced, "palatal", t(PAL_STOP), &BODY, 0.12).rel("ʝ"),
+        c("kx", "voiceless velar non-sibilant affricate", M::Affricate, Voiceless, "velar", t(VEL_STOP), &[TbY], 0.14).rel("x"),
+        c("gɣ", "voiced velar non-sibilant affricate", M::Affricate, Voiced, "velar", t(VEL_STOP), &[TbY], 0.12).rel("ɣ"),
+        c("qχ", "voiceless uvular non-sibilant affricate", M::Affricate, Voiceless, "uvular", t(UVU_STOP), &BODY, 0.14).rel("χ"),
+        c("ɢʁ", "voiced uvular non-sibilant affricate", M::Affricate, Voiced, "uvular", t(UVU_STOP), &BODY, 0.12).rel("ʁ"),
+        c("ʡħ", "voiceless epiglottal non-sibilant affricate", M::Affricate, Voiceless, "epiglottal", epi(), &[Root, TbX, TbY], 0.14).rel("ħ"),
+        c("ʡʕ", "voiced epiglottal non-sibilant affricate", M::Affricate, Voiced, "epiglottal", epi(), &[Root, TbX, TbY], 0.12).rel("ʕ"),
+        c("ʔh", "glottal affricate", M::Affricate, Voiceless, "glottal", t(NONE), &[], 0.14).rel("h"),
+        c("tɬ", "voiceless alveolar lateral affricate", M::Affricate, Voiceless, "alveolar", t(ALV_STOP), &TIP, 0.14).rel("ɬ"),
+        c("dɮ", "voiced alveolar lateral affricate", M::Affricate, Voiced, "alveolar", t(ALV_STOP), &TIP, 0.12).rel("ɮ"),
+        c("ʈꞎ", "voiceless retroflex lateral affricate", M::Affricate, Voiceless, "retroflex", t(RETRO_STOP), TIP_CURL, 0.14).rel("ɬ"),
+        c("ɖ𝼅", "voiced retroflex lateral affricate", M::Affricate, Voiced, "retroflex", t(RETRO_STOP), TIP_CURL, 0.12).rel("ɮ"),
+        c("c𝼆", "voiceless palatal lateral affricate", M::Affricate, Voiceless, "palatal", t(PAL_STOP), &BODY, 0.14).rel("ʎ"),
+        c("ɟʎ̝", "voiced palatal lateral affricate", M::Affricate, Voiced, "palatal", t(PAL_STOP), &BODY, 0.12).rel("ʎ"),
+        c("k𝼄", "voiceless velar lateral affricate", M::Affricate, Voiceless, "velar", t(VEL_STOP), &[TbY], 0.14).rel("ʟ"),
+        c("gʟ̝", "voiced velar lateral affricate", M::Affricate, Voiced, "velar", t(VEL_STOP), &[TbY], 0.12).rel("ʟ"),
+        c("pʙ̥", "voiceless bilabial trilled affricate", M::Affricate, Voiceless, "bilabial", t(BILABIAL), &LIPS, 0.14).rel("ʙ"),
+        c("bʙ", "voiced bilabial trilled affricate", M::Affricate, Voiced, "bilabial", t(BILABIAL), &LIPS, 0.12).rel("ʙ"),
+        c("tr̥", "voiceless alveolar trilled affricate", M::Affricate, Voiceless, "alveolar", t(ALV_STOP), &TIP, 0.14).rel("r"),
+        c("dr", "voiced alveolar trilled affricate", M::Affricate, Voiced, "alveolar", t(ALV_STOP), &TIP, 0.12).rel("r"),
+        c("ʈɽ̊", "voiceless retroflex trilled affricate", M::Affricate, Voiceless, "retroflex", t(RETRO_STOP), TIP_CURL, 0.14).rel("ɽ"),
+        c("ɖɽ", "voiced retroflex trilled affricate", M::Affricate, Voiced, "retroflex", t(RETRO_STOP), TIP_CURL, 0.12).rel("ɽ"),
+        c("ʡʜ", "voiceless epiglottal trilled affricate", M::Affricate, Voiceless, "epiglottal", epi(), &[Root, TbX, TbY], 0.14).rel("ħ"),
+        c("ʡʢ", "voiced epiglottal trilled affricate", M::Affricate, Voiced, "epiglottal", epi(), &[Root, TbX, TbY], 0.12).rel("ʕ"),
+        c("ps", "voiceless bilabial-alveolar heterorganic affricate", M::Affricate, Voiceless, "bilabial-alveolar", t(BILABIAL), &LIPS, 0.14).rel("s"),
+        c("bz", "voiced bilabial-alveolar heterorganic affricate", M::Affricate, Voiced, "bilabial-alveolar", t(BILABIAL), &LIPS, 0.12).rel("z"),
+        c("pʃ", "voiceless bilabial-postalveolar heterorganic affricate", M::Affricate, Voiceless, "bilabial-postalveolar", t(BILABIAL), &LIPS, 0.14).rel("ʃ"),
+        c("bʒ", "voiced bilabial-postalveolar heterorganic affricate", M::Affricate, Voiced, "bilabial-postalveolar", t(BILABIAL), &LIPS, 0.12).rel("ʒ"),
+        c("ks", "voiceless velar-alveolar heterorganic affricate", M::Affricate, Voiceless, "velar-alveolar", t(VEL_STOP), &[TbY], 0.14).rel("s"),
+        c("gz", "voiced velar-alveolar heterorganic affricate", M::Affricate, Voiced, "velar-alveolar", t(VEL_STOP), &[TbY], 0.12).rel("z"),
+        c("kʃ", "voiceless velar-postalveolar heterorganic affricate", M::Affricate, Voiceless, "velar-postalveolar", t(VEL_STOP), &[TbY], 0.14).rel("ʃ"),
+        c("gʒ", "voiced velar-postalveolar heterorganic affricate", M::Affricate, Voiced, "velar-postalveolar", t(VEL_STOP), &[TbY], 0.12).rel("ʒ"),
+        c("bv", "voiced labiodental affricate", M::Affricate, Voiced, "labiodental", t(BILABIAL), &LIPS, 0.12).rel("v"),
+        c("t̪ʙ̥", "voiceless dental-bilabial trilled affricate", M::Affricate, Voiceless, "dental-bilabial", t(DENT_STOP), &TIP, 0.14).rel("ʙ"),
+        c("d̪ʙ", "voiced dental-bilabial trilled affricate", M::Affricate, Voiced, "dental-bilabial", t(DENT_STOP), &TIP, 0.12).rel("ʙ"),
+        c("t̪r̥", "voiceless dental-alveolar trilled affricate", M::Affricate, Voiceless, "dental-alveolar", t(DENT_STOP), &TIP, 0.14).rel("r"),
+        c("d̪r", "voiced dental-alveolar trilled affricate", M::Affricate, Voiced, "dental-alveolar", t(DENT_STOP), &TIP, 0.12).rel("r"),
+        c("kʟ̝̊", "voiceless velar lateral affricate", M::Affricate, Voiceless, "velar", t(VEL_STOP), &[TbY], 0.14).rel("ʟ"),
+    ]
+}
+
 static BASE: LazyLock<Vec<PhonemeDef>> = LazyLock::new(base);
+static EXTRA: LazyLock<Vec<PhonemeDef>> = LazyLock::new(extra_affricates);
 static CAL: LazyLock<CalTable> = LazyLock::new(|| serde_json::from_str(include_str!("consonantTargets.generated.json")).expect("consonantTargets.generated.json"));
 static SYMBOLS: LazyLock<Vec<&'static str>> = LazyLock::new(|| BASE.iter().map(|p| p.ipa).collect());
 
 /// Parse the tables now (so nothing initialises lazily on the audio thread).
 pub fn init() {
     LazyLock::force(&BASE);
+    LazyLock::force(&EXTRA);
     LazyLock::force(&CAL);
     LazyLock::force(&SYMBOLS);
 }
@@ -264,6 +321,7 @@ pub fn init() {
 fn by_ipa(ipa: &str) -> Option<&'static PhonemeDef> {
     // `new Map(BASE.map(...))`: a later duplicate would win; the table has none
     BASE.iter().rev().find(|p| p.ipa == ipa)
+        .or_else(|| EXTRA.iter().rev().find(|p| p.ipa == ipa))
 }
 
 /// Phoneme definition with calibrated targets for a body (falls back to defaults); between
@@ -289,6 +347,17 @@ pub fn phoneme(ipa: &str, body: BodyMix) -> Option<PhonemeDef> {
 
 pub fn consonants() -> &'static [PhonemeDef] {
     &BASE
+}
+
+/// The calibrated core consonants plus the Wikipedia-table affricate extras. The latter fall
+/// back to their closure targets; `consonants()` stays the calibrated core table.
+pub fn consonants_all() -> impl Iterator<Item = &'static PhonemeDef> {
+    BASE.iter().chain(EXTRA.iter())
+}
+
+/// Every affricate the tokenizer can emit, including the Wikipedia-table extras.
+pub fn affricates() -> Vec<&'static PhonemeDef> {
+    consonants_all().filter(|p| p.manner == Manner::Affricate).collect()
 }
 
 pub fn consonant_symbols() -> &'static [&'static str] {
