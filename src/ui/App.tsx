@@ -220,7 +220,7 @@ function PlayActions() {
       <Chip on={!voiced} onClick={() => setSource({ voiced: !voiced })}>
         Whisper
       </Chip>
-      <Chip toggle={false} title="Reset every articulator to its default posture" onClick={resetArtic}>
+      <Chip toggle={false} title="Reset every articulator and voice knob to its default" onClick={resetArtic}>
         Reset
       </Chip>
     </ActionBar>

@@ -85,7 +85,7 @@ interface State {
   previewBody: (b: BodyMix) => void;
   setSource: (v: Partial<VoiceSource>) => void;
   setArtic: (v: Partial<HumanArtic>, tipFree?: boolean) => void;
-  /** put every articulator back to its default posture (the engine's neutral targets) */
+  /** put every articulator and voice knob back to its default (the engine's neutral targets) */
   resetArtic: () => void;
   setVolume: (v: number) => void;
   setHold: (h: boolean) => void;
@@ -347,9 +347,13 @@ export const useStore = create<State>((set, get) => ({
     engine.setArtic(v, tipFree);
   },
   resetArtic: () => {
+    // Play's Reset: every articulator and every voice knob goes back to the defaults, including
+    // the current body's pitch (Whisper is a voice setting too, so it goes back to voiced).
     const a = neutralArtic();
-    set({ artic: a, tipFree: true });
+    const source = { ...DEFAULT_SOURCE, f0: defaultF0(get().body) };
+    set({ artic: a, tipFree: true, source });
     engine.setArtic(a, true);
+    engine.setSource(source);
   },
   setVolume: (v) => {
     set({ volume: v });
