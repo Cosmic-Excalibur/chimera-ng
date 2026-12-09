@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 
 const VOWEL_CHARS: &str = "iyɨʉɯuɪʏʊeøɘɵɤoəɛœɜɞʌɔæɐaɶɑɒɝɚɿʅ";
 const MULTI: [&str; 14] = ["tʃ", "dʒ", "ts", "dz", "pf", "tɕ", "dʑ", "tʂ", "dʐ", "aɪ", "aʊ", "ɔɪ", "eɪ", "oʊ"];
-const ALIASES: [(&str, &str); 9] = [("t͡ʃ", "tʃ"), ("d͡ʒ", "dʒ"), ("t͡s", "ts"), ("d͡z", "dz"), ("ɡ", "g"), ("ʧ", "tʃ"), ("ʤ", "dʒ"), ("r̥", "r"), ("ɐ̯", "ɐ")];
+const ALIASES: [(&str, &str); 7] = [("ʈʂ", "tʂ"), ("ɖʐ", "dʐ"), ("ɡ", "g"), ("ʧ", "tʃ"), ("ʤ", "dʒ"), ("r̥", "r"), ("ɐ̯", "ɐ")];
 
 /// combining tilde and combining diaeresis below: the vowel before them is nasalized, breathy
 const NASALIZED: char = '\u{303}';
@@ -170,13 +170,15 @@ pub fn known_ipa_symbols() -> Vec<&'static str> {
 
 fn tokenize(input: &str, gaps: &mut Gaps) -> Vec<Segment> {
     let mut s = nfc(input);
+    // Remove tie bars before aliases: ʈ͡ʂ and t͡ʂ must reach the ʈʂ/tʂ aliases and MULTI entries,
+    // and t͡ʃ/t͡s/p͡f then become the plain MULTI spellings.
+    s = s.replace(['\u{35C}', '\u{361}'], "");
     for (a, b) in ALIASES {
         s = s.replace(a, b);
     }
     for (a, b) in PRECOMPOSED {
         s = s.replace(a, b);
     }
-    s = s.replace(['\u{35C}', '\u{361}'], ""); // tie bars
     let s: Vec<char> = s.chars().collect();
     let mut out: Vec<Segment> = Vec::new();
     let mut stress = 0u8;

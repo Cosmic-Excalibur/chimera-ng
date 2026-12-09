@@ -182,3 +182,16 @@ describe("Yangzhou and Nanchang 有", () => {
     expect(xsampaChineseToIpa("iu_213")).toBe("iu213");
   });
 });
+
+describe("retroflex affricates", () => {
+  test("ʈʂ and ɖʐ are one affricate, including tie bars", () => {
+    expect(ipaToXsampa("ʈʂɑ")).toBe("t\\`s\\`A");
+    expect(xsampaToIpa("t\\`s\\`A")).toBe("ʈʂɑ");
+    expect(ipaChineseToXsampa("ʈʂɑ55")).toBe("t\\`s\\`A_55");
+    expect(xsampaChineseToIpa("t\\`s\\`A_55")).toBe("ʈʂɑ55");
+    expect(ipaToXsampa("ɖʐ")).toBe("d\\`z\\`");
+    expect(xsampaToIpa("d\\`z\\`")).toBe("ɖʐ");
+    expect(ipaToXsampa("tʂɑ")).toBe("ts\\`A");
+    expect(xsampaToIpa("ts\\`A")).toBe("tʂɑ");
+  });
+});
