@@ -38,9 +38,12 @@ const ONSET_MAX: f64 = 0.10;
 /// A Chinese coda's longest natural weight (s): a full nasal (the inventory's 0.095 for ŋ) would
 /// starve the nucleus after a fricative onset and a medial. An explicit length mark still wins.
 const CODA_MAX: f64 = 0.06;
-/// A glottal-stop coda (`iʔ`, `uʔ`, the 入声 of 万户/东路) is a real closure, not a 60 ms consonant:
-/// give it enough time to be heard, and take that time from the vowel.
-const GLOTTAL_CODA: f64 = 0.15;
+/// A checked stop coda (`-p̚ -t̚ -k̚`) is shorter than the general coda cap: the closure is not a
+/// full nasal, and the vowel should get the time. The planner's 20 ms unreleased hold follows it.
+const CHECKED_CODA: f64 = 0.05;
+/// A glottal-stop coda (`iʔ`, `uʔ`, the 入声 of 万户/东路) is a real closure, but 150 ms was too
+/// long: keep it close to a checked stop's total (50 ms + the planner's 20 ms hold), not 2.5× it.
+const GLOTTAL_CODA: f64 = 0.07;
 /// A pre-vocalic glide's transition length (s). `j/w/ɥ` are non-syllabic approximants, not vowels:
 /// they must not take a full onset consonant's slot, and they are never rewritten to `i/u/y`.
 const MEDIAL_DUR: f64 = 0.035;
@@ -503,7 +506,14 @@ fn make_segments(ipa: &str, body: BodyMix, warnings: &mut Vec<ToneWarning>) -> V
         for seg in &mut joined[last_vowel + 1..] {
             if seg.dur.is_none() {
                 let natural = phoneme(&seg.ipa, body).map_or(CODA_MAX, |p| p.dur);
-                seg.dur = Some(if seg.ipa == "ʔ" { GLOTTAL_CODA } else { natural.min(CODA_MAX) });
+                let dur = if seg.ipa == "ʔ" {
+                    GLOTTAL_CODA
+                } else if seg.unreleased == Some(true) {
+                    CHECKED_CODA
+                } else {
+                    natural.min(CODA_MAX)
+                };
+                seg.dur = Some(dur);
             }
         }
     }
@@ -1134,17 +1144,32 @@ mod tests {
     }
 
     #[test]
-    fn a_glottal_coda_has_a_clear_closure_and_a_shorter_vowel() {
-        // the 入声 of the east: iʔ is a short vowel + a real glottal closure, not a long vowel
+    fn a_glottal_coda_is_short_and_leaves_the_vowel_longer() {
+        // the 入声 of the east: iʔ is a short vowel + a short glottal closure, not a long closure.
         let plan = plan_tone_speech("iʔ5", &opts());
         let vowel = plan.plan.segments.iter().find(|s| s.ipa == "i").expect("i");
         let glottal = plan.plan.segments.iter().find(|s| s.ipa == "ʔ").expect("ʔ");
-        assert!(glottal.t1 - glottal.t0 >= 0.10, "ʔ {:.3} s", glottal.t1 - glottal.t0);
-        assert!(vowel.t1 - vowel.t0 <= 0.20, "i {:.3} s", vowel.t1 - vowel.t0);
+        assert!((glottal.t1 - glottal.t0 - GLOTTAL_CODA).abs() < 0.01, "ʔ {:.3} s", glottal.t1 - glottal.t0);
+        assert!(vowel.t1 - vowel.t0 > 0.20, "i {:.3} s", vowel.t1 - vowel.t0);
         // a final glottal stop stays closed past the breath; its release is outside the tail
         let plan = plan_tone_speech("ȵiʔ2", &opts());
         let max_end = plan.plan.gestures.iter().filter(|g| g.label_str() == "ʔ").map(|g| g.end()).fold(0.0, f64::max);
         assert!(max_end > plan.plan.end + 0.4, "ʔ {max_end} vs {}", plan.plan.end);
+    }
+
+    #[test]
+    fn checked_codas_are_short_and_leave_the_vowel_longer() {
+        for text in ["ak̚5", "at̚5", "ap̚5"] {
+            let plan = plan_tone_speech(text, &opts());
+            let coda = plan.plan.segments.iter().find(|s| matches!(s.ipa.as_str(), "k" | "t" | "p")).unwrap_or_else(|| panic!("{text}: no coda"));
+            let vowel = plan.plan.segments.iter().find(|s| s.ipa == "a").unwrap_or_else(|| panic!("{text}: no a"));
+            assert!((coda.t1 - coda.t0 - CHECKED_CODA).abs() < 0.01, "{text}: coda {:.3} s", coda.t1 - coda.t0);
+            assert!(vowel.t1 - vowel.t0 > 0.20, "{text}: a {:.3} s", vowel.t1 - vowel.t0);
+        }
+        // a nasal coda keeps the old cap and gets its own 60 ms
+        let plan = plan_tone_speech("an55", &opts());
+        let n = plan.plan.segments.iter().find(|s| s.ipa == "n").expect("n");
+        assert!((n.t1 - n.t0 - CODA_MAX).abs() < 0.01, "n {:.3} s", n.t1 - n.t0);
     }
 
     #[test]
