@@ -412,8 +412,22 @@ fn apply_marks(t: &mut ArticPatch, marks: Option<&[String]>) {
                 bump(t, ArticKey::TtX, 0.2);
                 bump(t, ArticKey::TtY, -0.1);
             }
-            "apical" => bump(t, ArticKey::TtCurl, 0.2),
-            "laminal" => bump(t, ArticKey::TtCurl, -0.2),
+            "apical" => {
+                bump(t, ArticKey::TtCurl, 0.3);
+                bump(t, ArticKey::TtX, -0.1);
+                bump(t, ArticKey::TtY, 0.15);
+                bump(t, ArticKey::TbX, -0.1);
+            }
+            "laminal" => {
+                // Not just the tip curl: the blade makes the constriction further forward than
+                // the apical tip does. Without the body/tip shift a central vowel like ɨ̻ was
+                // acoustically identical to ɨ (2.6e-5 of peak).
+                bump(t, ArticKey::TtCurl, -0.2);
+                bump(t, ArticKey::TbX, 0.25);
+                bump(t, ArticKey::TbY, 0.1);
+                bump(t, ArticKey::TtX, 0.15);
+                bump(t, ArticKey::TtY, 0.1);
+            }
             "linguolabial" => {
                 bump(t, ArticKey::TtX, 0.3);
                 bump(t, ArticKey::TtY, -0.2);
@@ -435,12 +449,12 @@ fn apply_marks(t: &mut ArticPatch, marks: Option<&[String]>) {
                 bump(t, ArticKey::TbY, -0.15);
             }
             "more_rounded" => {
-                bump(t, ArticKey::LipProt, 0.2);
-                bump(t, ArticKey::LipWidth, -0.2);
+                bump(t, ArticKey::LipProt, 0.35);
+                bump(t, ArticKey::LipWidth, -0.3);
             }
             "less_rounded" => {
-                bump(t, ArticKey::LipProt, -0.2);
-                bump(t, ArticKey::LipWidth, 0.2);
+                bump(t, ArticKey::LipProt, -0.3);
+                bump(t, ArticKey::LipWidth, 0.3);
             }
             "velarized" => {
                 bump(t, ArticKey::TbX, -0.2);
@@ -450,8 +464,14 @@ fn apply_marks(t: &mut ArticPatch, marks: Option<&[String]>) {
                 bump(t, ArticKey::Root, -0.3);
                 bump(t, ArticKey::TbX, -0.2);
             }
-            "atr" => bump(t, ArticKey::Root, 0.2),
-            "rtr" => bump(t, ArticKey::Root, -0.25),
+            "atr" => {
+                bump(t, ArticKey::Root, 0.45);
+                bump(t, ArticKey::TbX, 0.05);
+            }
+            "rtr" => {
+                bump(t, ArticKey::Root, -0.55);
+                bump(t, ArticKey::TbX, -0.05);
+            }
             "centralized" => {
                 for k in [ArticKey::TtX, ArticKey::TtY, ArticKey::TbX, ArticKey::TbY] {
                     toward_neutral(t, k, 0.3);
@@ -481,6 +501,33 @@ fn apply_marks(t: &mut ArticPatch, marks: Option<&[String]>) {
             _ => {}
         }
     }
+}
+
+/// Tone factors for the tone-letter marks (relative to the phrase's base F0). A level tone is one
+/// factor; a contour is a sequence from the vowel's start to its end. The Chinese tone-IPA mode
+/// handles its digits before this and skips the intonation block.
+fn tone_factors(marks: Option<&[String]>) -> Option<&'static [f64]> {
+    let marks = marks?;
+    for mark in marks {
+        match mark.as_str() {
+            "tone_extra_low" => return Some(&[0.6]),
+            "tone_low" => return Some(&[0.75]),
+            "tone_mid" => return Some(&[1.0]),
+            "tone_high" => return Some(&[1.25]),
+            "tone_extra_high" => return Some(&[1.5]),
+            "tone_rising" => return Some(&[0.8, 1.2]),
+            "tone_falling" => return Some(&[1.2, 0.8]),
+            "tone_low_rising" => return Some(&[0.7, 1.1]),
+            "tone_high_rising" => return Some(&[1.1, 1.4]),
+            "tone_rising_falling" => return Some(&[0.8, 1.25, 0.8]),
+            "upstep" => return Some(&[1.1]),
+            "downstep" => return Some(&[0.9]),
+            "global_rise" => return Some(&[0.8, 1.2]),
+            "global_fall" => return Some(&[1.2, 0.8]),
+            _ => {}
+        }
+    }
+    None
 }
 
 /// velum port area (cm²) of a nasalized vowel, and the ramps of its lowering and raising (s)
@@ -947,6 +994,20 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
         let hold = if n < v_idx.len() - 1 { js_max(t1, times[v_idx[n + 1]].t0 - 0.03) } else { t1 };
         let mut target: f64;
         let has_f0 = truthy(s.f0);
+        if !has_f0 && let Some(factors) = tone_factors(s.marks) {
+            if factors.len() == 1 {
+                target = f0 * factors[0];
+                gestures.push(Gesture::new(t0, hold, 0.06, 0.06, 6.0, one(ControlKey::F0, target)).label("tone"));
+            } else {
+                let n = factors.len();
+                for (k, f) in factors.iter().enumerate() {
+                    let a = t0 + (t1 - t0) * k as f64 / n as f64;
+                    let b = t0 + (t1 - t0) * (k + 1) as f64 / n as f64;
+                    gestures.push(Gesture::new(a, b, 0.04, 0.04, 6.0, one(ControlKey::F0, f0 * f)).label("tone"));
+                }
+            }
+            continue;
+        }
         if has_f0 {
             target = s.f0.unwrap();
         } else {

@@ -2,8 +2,9 @@
 //! measured against the same sound without the mark.
 use chimera::analysis::fft::{Fft, hann, power_spectrum_db};
 use chimera::analysis::lpc::{FormantOpts, estimate_formants};
-use chimera::anatomy::human::{BODY_FEMALE, BODY_MALE, HumanBody};
+use chimera::anatomy::human::{BODY_FEMALE, BODY_MALE, BodyMix, HumanBody};
 use chimera::phonetics::ipa::tokenize_ipa;
+use chimera::control::score::ControlKey;
 use chimera::phonetics::planner::{PlanOptions, plan_utterance};
 use chimera::phonetics::{Intonation, Plan, Segment};
 use chimera::voice::human_voice::{HumanVoice, SourcePatch};
@@ -274,4 +275,83 @@ fn a_fricative_vowel_narrows_the_oral_tract() {
     let b = render_flat(&fric, BODY_MALE, "male", 112.0).min_area_between(0.12, 0.4);
     assert!(b < a, "fricative {b:.3} vs plain {a:.3} cm²");
     assert!(b < 0.9, "fricative vowel never reached the noise threshold: {b:.3} cm²");
+}
+
+#[test]
+fn a_laminal_central_vowel_differs_from_the_plain_one() {
+    let plain = render_flat(&held("ɨ", false), BODY_MALE, "male", 112.0);
+    let mut segs = tokenize_ipa("ɨ̻");
+    segs[0].dur = Some(0.5);
+    assert_eq!(segs[0].marks.as_deref(), Some(&["laminal".to_string()][..]));
+    let laminal = render_flat(&segs, BODY_MALE, "male", 112.0);
+    let n = plain.out.len().min(laminal.out.len());
+    let rms = (plain.out[..n].iter().zip(&laminal.out[..n]).map(|(x, y)| ((x - y) as f64).powi(2)).sum::<f64>() / n as f64).sqrt();
+    let peak = plain.out[..n].iter().map(|x| x.abs() as f64).fold(0.0, f64::max);
+    assert!(rms / peak > 1e-3, "laminal ɨ vs ɨ waveform differs by only {:.2e} of peak", rms / peak);
+    assert!((plain.f2(0.25) - laminal.f2(0.25)).abs() > 10.0, "F2 {} vs {}", plain.f2(0.25), laminal.f2(0.25));
+}
+
+fn marked_plan(mark: &str, base: &str) -> Plan {
+    let mut segs = tokenize_ipa(base);
+    segs[0].dur = Some(0.35);
+    segs[0].marks = Some(vec![mark.to_string()]);
+    plan_utterance(&segs, &PlanOptions { body: BodyMix::MALE, ..Default::default() })
+}
+
+fn tone_targets(mark: &str) -> Vec<f64> {
+    let plan = marked_plan(mark, "a");
+    plan.gestures.iter().filter(|g| g.label_str() == "tone").filter_map(|g| g.targets.get(ControlKey::F0)).collect()
+}
+
+#[test]
+fn every_segmental_mark_is_audibly_different() {
+    // A mark must move the sound, not just the gesture label. The base is the one where the mark
+    // belongs; `extra_short` and the tone marks are checked separately.
+    let cases = [
+        ("devoiced", "d"), ("voiced", "t"), ("creaky", "t"), ("dental", "a"), ("apical", "a"),
+        ("laminal", "a"), ("linguolabial", "a"), ("advanced", "a"), ("retracted", "a"),
+        ("raised", "a"), ("lowered", "a"), ("more_rounded", "i"), ("less_rounded", "a"),
+        ("velarized", "a"), ("pharyngealized", "a"), ("glottalized", "t"), ("rhoticized", "a"),
+        ("atr", "a"), ("rtr", "a"), ("centralized", "i"), ("mid_centralized", "i"),
+        ("lateral_release", "t"), ("nasal_release", "t"), ("ejective", "t"),
+        ("fricative_vowel", "i"),
+    ];
+    for (mark, base) in cases {
+        let mut plain_segs = tokenize_ipa(base);
+        plain_segs[0].dur = Some(0.35);
+        let plain = render_flat(&plain_segs, BODY_MALE, "male", 112.0);
+        let marked = render_flat(&tokenize_ipa(base).into_iter().map(|mut s| { s.dur = Some(0.35); s.marks = Some(vec![mark.to_string()]); s }).collect::<Vec<_>>(), BODY_MALE, "male", 112.0);
+        let n = plain.out.len().min(marked.out.len());
+        let rms = (plain.out[..n].iter().zip(&marked.out[..n]).map(|(x, y)| ((x - y) as f64).powi(2)).sum::<f64>() / n as f64).sqrt();
+        let peak = plain.out[..n].iter().map(|x| x.abs() as f64).fold(0.0, f64::max);
+        let ratio = if peak > 0.0 { rms / peak } else { 0.0 };
+        assert!(ratio > 5e-3, "{mark} on {base}: only {ratio:.2e} of peak");
+    }
+    // extra-short shortens the segment
+    let mut plain_segs = tokenize_ipa("a");
+    plain_segs[0].dur = Some(0.35);
+    let plain = plan_utterance(&plain_segs, &PlanOptions { body: BodyMix::MALE, ..Default::default() });
+    let short = marked_plan("extra_short", "a");
+    assert!(short.end < plain.end - 0.05, "extra_short {} vs {}", short.end, plain.end);
+}
+
+#[test]
+fn tone_marks_move_the_pitch() {
+    let extra_low = tone_targets("tone_extra_low")[0];
+    let low = tone_targets("tone_low")[0];
+    let mid = tone_targets("tone_mid")[0];
+    let high = tone_targets("tone_high")[0];
+    let extra_high = tone_targets("tone_extra_high")[0];
+    assert!(extra_low < low && low < mid && mid < high && high < extra_high, "levels {extra_low} {low} {mid} {high} {extra_high}");
+    for mark in ["tone_rising", "tone_falling", "tone_low_rising", "tone_high_rising", "global_rise", "global_fall"] {
+        let v = tone_targets(mark);
+        assert!(v.len() >= 2, "{mark}: {v:?}");
+        let rising = matches!(mark, "tone_rising" | "tone_low_rising" | "tone_high_rising" | "global_rise");
+        assert!(if rising { v.first() < v.last() } else { v.first() > v.last() }, "{mark}: {v:?}");
+    }
+    let rf = tone_targets("tone_rising_falling");
+    assert_eq!(rf.len(), 3, "{rf:?}");
+    assert!(rf[1] > rf[0] && rf[1] > rf[2], "{rf:?}");
+    assert!(tone_targets("upstep")[0] > mid);
+    assert!(tone_targets("downstep")[0] < mid);
 }
