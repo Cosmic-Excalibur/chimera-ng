@@ -595,6 +595,17 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
             let mut def = phoneme(s.ipa, body);
             if let Some(d) = def.as_mut() {
                 apply_marks(&mut d.targets, s.marks);
+                if let Some(marks) = s.marks {
+                    if marks.iter().any(|m| m == "devoiced") {
+                        d.voicing = Voicing::Voiceless;
+                    }
+                    if marks.iter().any(|m| m == "voiced") {
+                        d.voicing = Voicing::Voiced;
+                    }
+                    if marks.iter().any(|m| matches!(m.as_str(), "creaky" | "glottalized" | "ejective")) {
+                        d.glottal = Some(Glottal::Stop);
+                    }
+                }
             }
             s.def = def;
         }
