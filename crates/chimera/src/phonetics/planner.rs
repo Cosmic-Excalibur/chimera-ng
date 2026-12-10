@@ -802,6 +802,11 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
                         voiced_again = g.end();
                         gestures.push(g);
                     } else {
+                        // The closure itself must be voiceless, or d and t become the same
+                        // sound; part the folds during the closure and close them again before
+                        // the release, so the closure has no voice bar but the VOT stays 0.
+                        let close_at = js_max(t0 + 0.005, release_t - 0.012);
+                        gestures.push(Gesture::new(t0 - 0.01, close_at, 0.02, 0.012, 6.0, one(ControlKey::ABDUCTION, 0.22)).label("voiceless closure"));
                         voiced_again = t1;
                     }
                 } else {
