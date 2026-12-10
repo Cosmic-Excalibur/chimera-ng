@@ -468,6 +468,16 @@ fn apply_marks(t: &mut ArticPatch, marks: Option<&[String]>) {
             }
             "nasal_release" => bump(t, ArticKey::Velum, 0.3),
             "lateral_release" => bump(t, ArticKey::Lateral, 0.6),
+            "fricative_vowel" => {
+                // Suzhou's [iᶻ]/[yᶻ]: a laminal, more anterior and much narrower high vowel.
+                // The airway's own constriction model turns the narrowing into frication noise.
+                bump(t, ArticKey::TtY, 1.05);
+                bump(t, ArticKey::TtX, 0.05);
+                bump(t, ArticKey::Jaw, -0.08);
+                bump(t, ArticKey::TtCurl, -0.10);
+                bump(t, ArticKey::TbY, 0.10);
+                bump(t, ArticKey::TbX, 0.05);
+            }
             _ => {}
         }
     }

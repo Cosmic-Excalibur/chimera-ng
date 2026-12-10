@@ -97,7 +97,8 @@ When several spellings are equivalent, the converter outputs the primary one: `v
 optional tie bar/separator. The alternatives still parse to the same IPA.
 
 Chinese tone values are written `_` + value at the **end of a syllable**: `ni_25`, ``s\`2^_51``,
-`)_51`. This is a CHIMERA extension, not standard X-SAMPA; a bare digit is a base symbol
+`)_51`. Fricative vowels (Suzhou `iᶻ`, `yᶻ`) use the CHIMERA extension `_z`: `i_z`, `y_z`.
+These are extensions, not standard X-SAMPA; a bare digit is a base symbol
 (`1` = ɨ, `2` = ø, `3` = ɜ, `4` = ɾ, `5` = ɫ, …), so unprefixed digits are never tones. The
 standard X-SAMPA tone marks `_T/_H/_M/_L/_B/_R/_F/_R_F` remain available.
 

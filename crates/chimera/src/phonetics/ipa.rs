@@ -74,6 +74,7 @@ const MODIFIER_MARKS: &[(char, &str)] = &[
     ('\u{2E1}', "lateral_release"),
     ('\u{207F}', "nasal_release"),
     ('\u{2BC}', "ejective"),
+    ('\u{1DBB}', "fricative_vowel"),
 ];
 
 fn mark_name(c: char) -> Option<&'static str> {

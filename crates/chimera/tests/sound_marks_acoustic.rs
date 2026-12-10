@@ -3,6 +3,7 @@
 use chimera::analysis::fft::{Fft, hann, power_spectrum_db};
 use chimera::analysis::lpc::{FormantOpts, estimate_formants};
 use chimera::anatomy::human::{BODY_FEMALE, BODY_MALE, HumanBody};
+use chimera::phonetics::ipa::tokenize_ipa;
 use chimera::phonetics::planner::{PlanOptions, plan_utterance};
 use chimera::phonetics::{Intonation, Plan, Segment};
 use chimera::voice::human_voice::{HumanVoice, SourcePatch};
@@ -259,4 +260,18 @@ fn a_breathy_release_is_noisy_into_the_vowel_and_then_modal() {
         assert!((a - b).abs() < 0.5, "{name} +250 ms: {a:.1} dB modal, {b:.1} dB breathy");
         assert!(soft.out.iter().all(|x| x.is_finite()) && soft.out.iter().any(|x| x.abs() > 0.01));
     }
+}
+
+#[test]
+fn a_fricative_vowel_narrows_the_oral_tract() {
+    // [iᶻ] has a much narrower laminal constriction than [i]; the airway's frication model
+    // crosses its noise threshold (0.9 cm²) only for the fricative vowel.
+    let mut plain = tokenize_ipa("i");
+    plain[0].dur = Some(0.5);
+    let mut fric = tokenize_ipa("iᶻ");
+    fric[0].dur = Some(0.5);
+    let a = render_flat(&plain, BODY_MALE, "male", 112.0).min_area_between(0.12, 0.4);
+    let b = render_flat(&fric, BODY_MALE, "male", 112.0).min_area_between(0.12, 0.4);
+    assert!(b < a, "fricative {b:.3} vs plain {a:.3} cm²");
+    assert!(b < 0.9, "fricative vowel never reached the noise threshold: {b:.3} cm²");
 }

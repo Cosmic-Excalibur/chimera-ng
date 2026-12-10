@@ -240,3 +240,16 @@ describe("all X-SAMPA diacritics", () => {
     }
   });
 });
+
+describe("Suzhou fricative vowels", () => {
+  test("iᶻ / yᶻ use the _z extension", () => {
+    expect(xsampaToIpa("i_z")).toBe("iᶻ");
+    expect(xsampaToIpa("y_z")).toBe("yᶻ");
+    expect(ipaToXsampa("iᶻ")).toBe("i_z");
+    expect(ipaToXsampa("yᶻ")).toBe("y_z");
+    expect(xsampaChineseToIpa("i_z_44")).toBe("iᶻ44");
+    expect(ipaChineseToXsampa("iᶻ44")).toBe("i_z_44");
+    expect(xsampaChineseToIpa("y_z_23")).toBe("yᶻ23");
+    expect(ipaChineseToXsampa("yᶻ23")).toBe("y_z_23");
+  });
+});
