@@ -77,14 +77,14 @@ fn speech_aspiration_follows_english_word_and_syllable_onsets() {
         ("apply", &[0.36][..]),
         ("betray", &[0.36][..]),
         ("play", &[0.36][..]),
-        ("up-to-go", &[0.22, 0.36][..]),
-        ("up to go", &[0.22, 0.36][..]),
-        ("actor", &[0.22, 0.22][..]),
-        ("doctor", &[0.22, 0.22][..]),
-        ("after", &[0.22][..]),
-        ("happy", &[0.22][..]),
+        ("up-to-go", &[0.36][..]),
+        ("up to go", &[0.36][..]),
+        ("actor", &[][..]),
+        ("doctor", &[][..]),
+        ("after", &[][..]),
+        ("happy", &[][..]),
         ("upon", &[0.36][..]),
-        ("attack", &[0.36, 0.22][..]),
+        ("attack", &[0.36][..]),
     ] {
         let phrases = g2p().to_phrases(text);
         let p = &phrases[0];

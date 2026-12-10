@@ -792,28 +792,40 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
                 // as the front end or speech planner says; the remaining default is aspiration
                 // before a vowel except after /s/
                 let aspirated = s.aspirated.unwrap_or_else(|| next_vowel && !prev_seg.is_some_and(|p| p.ipa == "s"));
-                // the folds stay apart past the release by 40% of the default 50 ms (the ramps
-                // make up the rest of the aspiration); a front end's longer or shorter `vot` moves
-                // that by the whole difference, so the voice onset time it asks for is what it gets
-                let ramp_vot = 0.6 * DEFAULT_VOT; // 30 ms accounted for by the 45 ms default ramp-out
-                let past = match (aspirated, s.vot) {
-                    (true, None) => DEFAULT_VOT / rate * 0.4, // as before, to the bit
-                    (true, Some(v)) => js_max(0.0, 0.4 * DEFAULT_VOT + v - DEFAULT_VOT) / rate,
-                    (false, _) => 0.012 * 0.4,
-                };
-                // Only when a front end explicitly opts in (`short_ramp: Some(true)`), a short VOT
-                // (< 30 ms) also tightens the glottal closing ramp so the folds open early during
-                // closure (0.36, no [d] bleed) and snap shut on release without an English [tʰ]
-                // breathy tail. Other front ends (including Mandarin's compressed fast-song VOT)
-                // keep the standard 45 ms ramp.
-                let (open_frac, ramp_out) = match (aspirated, s.short_ramp == Some(true), s.vot) {
-                    (true, true, Some(v)) if v < ramp_vot => (0.10, js_max(0.010, 0.045 * (v / ramp_vot))),
-                    (true, _, _) => (0.25, 0.045),
-                    (false, _, _) => (0.25, 0.02),
-                };
-                let g = Gesture::new(t0 + open_frac * dur, t1 + past, 0.035, ramp_out, 6.0, one(ControlKey::ABDUCTION, if aspirated { 0.36 } else { 0.22 })).label("aspiration");
-                voiced_again = g.end();
-                gestures.push(g);
+                if !aspirated {
+                    // Unaspirated: do not part the folds at all. The oral release still makes its
+                    // burst, but the voice can start on the release, so the VOT is 0 rather than
+                    // the small 10-25 ms glottal leak the old 0.22 opening left. An affricate still
+                    // gets its voiceless frication; that is the consonant's own noise, not aspiration.
+                    if def.manner == Manner::Affricate {
+                        let g = affricate_folds(t0 + 0.15 * dur, t1).label("frication");
+                        voiced_again = g.end();
+                        gestures.push(g);
+                    } else {
+                        voiced_again = t1;
+                    }
+                } else {
+                    // the folds stay apart past the release by 40% of the default 50 ms (the ramps
+                    // make up the rest of the aspiration); a front end's longer or shorter `vot` moves
+                    // that by the whole difference, so the voice onset time it asks for is what it gets
+                    let ramp_vot = 0.6 * DEFAULT_VOT; // 30 ms accounted for by the 45 ms default ramp-out
+                    let past = match s.vot {
+                        None => DEFAULT_VOT / rate * 0.4, // as before, to the bit
+                        Some(v) => js_max(0.0, 0.4 * DEFAULT_VOT + v - DEFAULT_VOT) / rate,
+                    };
+                    // Only when a front end explicitly opts in (`short_ramp: Some(true)`), a short VOT
+                    // (< 30 ms) also tightens the glottal closing ramp so the folds open early during
+                    // closure (0.36, no [d] bleed) and snap shut on release without an English [tʰ]
+                    // breathy tail. Other front ends (including Mandarin's compressed fast-song VOT)
+                    // keep the standard 45 ms ramp.
+                    let (open_frac, ramp_out) = match (s.short_ramp == Some(true), s.vot) {
+                        (true, Some(v)) if v < ramp_vot => (0.10, js_max(0.010, 0.045 * (v / ramp_vot))),
+                        _ => (0.25, 0.045),
+                    };
+                    let g = Gesture::new(t0 + open_frac * dur, t1 + past, 0.035, ramp_out, 6.0, one(ControlKey::ABDUCTION, 0.36)).label("aspiration");
+                    voiced_again = g.end();
+                    gestures.push(g);
+                }
             } else {
                 gestures.push(Gesture::new(t0 - 0.015, t1 + 0.005, 0.03, 0.03, 6.0, one(ControlKey::ABDUCTION, 0.3)).label("voiceless"));
             }

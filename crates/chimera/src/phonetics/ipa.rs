@@ -487,25 +487,21 @@ fn starts_with_at(s: &[char], i: usize, m: &str) -> bool {
     m.chars().enumerate().all(|(k, c)| s.get(i + k) == Some(&c))
 }
 
-// ---------------------------------------------------------------- NFC
-// `String.prototype.normalize("NFC")` without a Unicode crate: canonical decomposition of the code
-// points NFC rewrites on their own, canonical ordering, canonical composition. The tables
-// (`tools/gen-ipa-nfc.ts`, from the JS engine's ICU) hold every combining class but only the
-// compositions whose first character the tokenizer can emit; any other starter is dropped by the
-// tokenizer whether it composes or not, so the tokens come out as the TypeScript engine's did.
+// ---------------------------------------------------------------- NFD
+// Canonical decomposition of the code points the tokenizer needs to split (a precomposed vowel
+// plus its accent becomes base + combining mark), then canonical ordering. A character the
+// inventory already knows as one IPA symbol (`ç`, `ø`, `ð`…) is left alone.
 
 #[derive(Deserialize)]
 struct NfcData {
     ccc: Vec<(u32, u32, u8)>,
     decomp: Vec<(u32, Vec<u32>)>,
-    comp: Vec<(u32, u32, u32)>,
 }
 
 struct NfcTables {
     /// (first, last, rank) ranges, sorted
     ccc: Vec<(u32, u32, u8)>,
     decomp: HashMap<char, Vec<char>>,
-    comp: HashMap<(char, char), char>,
 }
 
 fn nfc_tables() -> &'static NfcTables {
@@ -516,7 +512,6 @@ fn nfc_tables() -> &'static NfcTables {
         NfcTables {
             ccc: d.ccc,
             decomp: d.decomp.into_iter().map(|(c, v)| (ch(c), v.into_iter().map(ch).collect())).collect(),
-            comp: d.comp.into_iter().map(|(a, b, c)| ((ch(a), ch(b)), ch(c))).collect(),
         }
     })
 }
