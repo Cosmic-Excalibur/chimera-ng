@@ -10,7 +10,7 @@ use super::durations::{SegInfo, speech_durations};
 use super::inventory::{Glottal, Manner, PhonemeDef, Voicing, dental_closure, phoneme};
 use super::syllables::is_english_onset;
 use super::{Intonation, Plan, PlannedSegment, Segment};
-use crate::anatomy::human::{ArticKey, ArticPatch, BodyMix, BodyName};
+use crate::anatomy::human::{ArticKey, ArticPatch, BodyMix, BodyName, NEUTRAL};
 use crate::control::score::{ControlKey, Gesture, Targets};
 use crate::math::{js_max, js_min, js_round};
 use serde::{Deserialize, Serialize};
@@ -320,6 +320,8 @@ pub struct TimedSegment<'a> {
     pub breathy: Option<bool>,
     pub glide: Option<f64>,
     pub unreleased: Option<bool>,
+    /// X-SAMPA/IPA modifiers (see `Segment::marks`)
+    pub marks: Option<&'a [String]>,
 }
 
 /// What [`plan_timed`] returns besides the gestures.
@@ -350,6 +352,8 @@ struct Seg<'a> {
     glide: Option<f64>,
     /// a stop or affricate held closed: no audible release (see `Segment::unreleased`)
     unreleased: Option<bool>,
+    /// X-SAMPA/IPA modifiers (see `Segment::marks`)
+    marks: Option<&'a [String]>,
 }
 
 /// glottal abduction of breathy voice: /ɦ/'s, a gap the folds still vibrate across
@@ -384,6 +388,89 @@ fn trill_open(closed: &ArticPatch) -> ArticPatch {
         }
     }
     open
+}
+
+/// Approximate the X-SAMPA/IPA modifiers the tokenizer read (`Segment::marks`) on a patch. The
+/// gestures are deliberately coarse: a mark moves the relevant articulator a little and the voice
+/// says the modified sound rather than dropping the mark.
+fn bump(t: &mut ArticPatch, k: ArticKey, d: f64) {
+    let base = t.get(k).unwrap_or(NEUTRAL.get(k));
+    t.set(k, base + d);
+}
+
+fn toward_neutral(t: &mut ArticPatch, k: ArticKey, share: f64) {
+    if let Some(v) = t.get(k) {
+        t.set(k, v + share * (NEUTRAL.get(k) - v));
+    }
+}
+
+fn apply_marks(t: &mut ArticPatch, marks: Option<&[String]>) {
+    let Some(marks) = marks else { return };
+    for mark in marks {
+        match mark.as_str() {
+            "dental" => {
+                bump(t, ArticKey::TtX, 0.2);
+                bump(t, ArticKey::TtY, -0.1);
+            }
+            "apical" => bump(t, ArticKey::TtCurl, 0.2),
+            "laminal" => bump(t, ArticKey::TtCurl, -0.2),
+            "linguolabial" => {
+                bump(t, ArticKey::TtX, 0.3);
+                bump(t, ArticKey::TtY, -0.2);
+            }
+            "advanced" => {
+                bump(t, ArticKey::TtX, 0.15);
+                bump(t, ArticKey::TbX, 0.15);
+            }
+            "retracted" => {
+                bump(t, ArticKey::TtX, -0.15);
+                bump(t, ArticKey::TbX, -0.15);
+            }
+            "raised" => {
+                bump(t, ArticKey::TtY, 0.15);
+                bump(t, ArticKey::TbY, 0.15);
+            }
+            "lowered" => {
+                bump(t, ArticKey::TtY, -0.15);
+                bump(t, ArticKey::TbY, -0.15);
+            }
+            "more_rounded" => {
+                bump(t, ArticKey::LipProt, 0.2);
+                bump(t, ArticKey::LipWidth, -0.2);
+            }
+            "less_rounded" => {
+                bump(t, ArticKey::LipProt, -0.2);
+                bump(t, ArticKey::LipWidth, 0.2);
+            }
+            "velarized" => {
+                bump(t, ArticKey::TbX, -0.2);
+                bump(t, ArticKey::TbY, -0.15);
+            }
+            "pharyngealized" => {
+                bump(t, ArticKey::Root, -0.3);
+                bump(t, ArticKey::TbX, -0.2);
+            }
+            "atr" => bump(t, ArticKey::Root, 0.2),
+            "rtr" => bump(t, ArticKey::Root, -0.25),
+            "centralized" => {
+                for k in [ArticKey::TtX, ArticKey::TtY, ArticKey::TbX, ArticKey::TbY] {
+                    toward_neutral(t, k, 0.3);
+                }
+            }
+            "mid_centralized" => {
+                for k in [ArticKey::TtX, ArticKey::TtY, ArticKey::TbX, ArticKey::TbY] {
+                    toward_neutral(t, k, 0.15);
+                }
+            }
+            "rhoticized" => {
+                bump(t, ArticKey::TtCurl, 0.3);
+                bump(t, ArticKey::TbX, -0.1);
+            }
+            "nasal_release" => bump(t, ArticKey::Velum, 0.3),
+            "lateral_release" => bump(t, ArticKey::Lateral, 0.6),
+            _ => {}
+        }
+    }
 }
 
 /// velum port area (cm²) of a nasalized vowel, and the ramps of its lowering and raising (s)
@@ -453,6 +540,7 @@ pub fn plan_utterance(input: &[Segment], o: &PlanOptions) -> Plan {
             breathy: s.breathy,
             glide: s.glide,
             unreleased: s.unreleased,
+            marks: s.marks.as_deref(),
         }
     });
     let mut gestures = Vec::new();
@@ -482,13 +570,16 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
             };
             for (i, p) in parts.iter().enumerate() {
                 let dur = base * shares.get(i).copied().unwrap_or(1.0);
-                segs.push(Seg { ipa: p, dur, stress: s.stress, f0: s.f0, def: None, vowel: None, glide_from: i > 0, aspirated: None, vot: None, short_ramp: None, nasalized: s.nasalized, palatalized: None, labialized: s.labialized, breathy: s.breathy, glide: None, unreleased: None });
+                segs.push(Seg { ipa: p, dur, stress: s.stress, f0: s.f0, def: None, vowel: None, glide_from: i > 0, aspirated: None, vot: None, short_ramp: None, nasalized: s.nasalized, palatalized: None, labialized: s.labialized, breathy: s.breathy, glide: None, unreleased: None, marks: s.marks });
             }
         } else {
-            segs.push(Seg { ipa: s.ipa, dur: s.dur, stress: s.stress, f0: s.f0, def: None, vowel: None, glide_from: false, aspirated: s.aspirated, vot: s.vot, short_ramp: s.short_ramp, nasalized: s.nasalized, palatalized: s.palatalized, labialized: s.labialized, breathy: s.breathy, glide: s.glide, unreleased: s.unreleased });
+            segs.push(Seg { ipa: s.ipa, dur: s.dur, stress: s.stress, f0: s.f0, def: None, vowel: None, glide_from: false, aspirated: s.aspirated, vot: s.vot, short_ramp: s.short_ramp, nasalized: s.nasalized, palatalized: s.palatalized, labialized: s.labialized, breathy: s.breathy, glide: s.glide, unreleased: s.unreleased, marks: s.marks });
         }
     }
     for s in segs.iter_mut() {
+        if s.marks.is_some_and(|m| m.iter().any(|x| x == "extra_short")) {
+            s.dur *= 0.6;
+        }
         let mut v = vowel_artic(s.ipa, body);
         if let Some(ref mut v) = v {
             if s.labialized == Some(true)
@@ -496,11 +587,16 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
             {
                 v.merge(&tg);
             }
+            apply_marks(v, s.marks);
         }
         if let Some(v) = v {
             s.vowel = Some(v);
         } else {
-            s.def = phoneme(s.ipa, body);
+            let mut def = phoneme(s.ipa, body);
+            if let Some(d) = def.as_mut() {
+                apply_marks(&mut d.targets, s.marks);
+            }
+            s.def = def;
         }
     }
     for i in 0..segs.len() {

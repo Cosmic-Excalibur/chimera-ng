@@ -52,10 +52,10 @@ fn nasalized_vowels_read_the_same_precomposed_or_not() {
 }
 
 #[test]
-fn a_tilde_on_a_consonant_is_ignored() {
-    // an oral vowel after it stays oral; the consonant is as it was
-    assert_eq!(tokenize_ipa("m\u{303}a"), tokenize_ipa("ma"));
-    assert_eq!(tokenize_ipa("a \u{303}"), tokenize_ipa("a "));
+fn a_tilde_on_a_consonant_is_read() {
+    // the consonant itself becomes nasalized; the vowel after it stays oral
+    assert_eq!(flags("m\u{303}a", nasalized), pairs(&[("m", true), ("a", false)]));
+    assert_ne!(tokenize_ipa("m\u{303}a"), tokenize_ipa("ma"));
 }
 
 #[test]
@@ -124,12 +124,16 @@ fn the_modifier_j_palatalizes_the_consonant_before_it() {
 }
 
 #[test]
-fn a_palatal_mark_on_the_wrong_sound_is_ignored() {
-    // a vowel, a glottal (no mouth gesture), a pause, and no sound at all
-    for ipa in ["aʲ", "ɛʲ", "hʲ", "ʔʲ", "ɦʲ", "ʲ", "ʲt", "|ʲ"] {
+fn palatalization_is_read_on_vowels_and_glottals_too() {
+    // X-SAMPA's ʲ is a secondary articulation, not a consonant-only mark
+    for ipa in ["aʲ", "ɛʲ", "hʲ", "ʔʲ", "ɦʲ"] {
+        assert!(tokenize_ipa(ipa).iter().any(|s| s.palatalized == Some(true)), "{ipa}");
+    }
+    assert_ne!(tokenize_ipa("aʲ"), tokenize_ipa("a"));
+    // with no sound before it to carry it, it is still dropped
+    for ipa in ["ʲ", "ʲt", "|ʲ"] {
         assert!(tokenize_ipa(ipa).iter().all(|s| s.palatalized.is_none()), "{ipa}");
     }
-    assert_eq!(tokenize_ipa("aʲ"), tokenize_ipa("a"));
 }
 
 #[test]
@@ -208,16 +212,15 @@ fn the_combining_diaeresis_below_makes_a_vowel_breathy() {
 }
 
 #[test]
-fn a_breathy_mark_on_the_wrong_sound_is_ignored() {
-    // ʱ: not after a voiceless stop, a fricative, a nasal, a glottal, a vowel, a pause, or alone
-    for ipa in ["pʱ", "sʱ", "zʱ", "mʱ", "hʱ", "ɦʱ", "aʱ", "|ʱ", "ʱ", "ʱb"] {
-        assert!(tokenize_ipa(ipa).iter().all(|s| s.breathy.is_none()), "{ipa}");
+fn a_breathy_mark_is_read_on_any_sound() {
+    // ʱ and the diaeresis below are read on vowels and consonants alike
+    for ipa in ["pʱ", "sʱ", "zʱ", "mʱ", "hʱ", "ɦʱ", "aʱ", "b\u{324}a", "m\u{324}a", "s\u{324}a"] {
+        assert!(tokenize_ipa(ipa).iter().any(|s| s.breathy == Some(true)), "{ipa:?}");
     }
-    // the diaeresis below: not on a consonant
-    for ipa in ["b\u{324}a", "m\u{324}a", "s\u{324}a", "\u{324}a"] {
+    // with no sound before it to carry it, it is still dropped
+    for ipa in ["|ʱ", "ʱ", "ʱb", "\u{324}a"] {
         assert!(tokenize_ipa(ipa).iter().all(|s| s.breathy.is_none()), "{ipa:?}");
     }
-    assert_eq!(tokenize_ipa("m\u{324}a"), tokenize_ipa("ma"));
 }
 
 #[test]

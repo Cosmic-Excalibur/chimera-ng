@@ -20,13 +20,9 @@ fn empty_and_all_known_input_report_nothing() {
 
 #[test]
 fn unknown_symbols_are_reported_the_owners_example() {
-    // tone letters are not read, and ɕ is not in the inventory yet (when it is, it drops out of
-    // this list by itself, so the expectation asks the function about ɕ alone)
+    // tone letters are accepted as tone marks; ɕiɛ itself is known
     let r = skipped_ipa("ɕiɛ˥˩ɕiɛ");
-    let mut want = skipped_ipa("ɕ").unknown;
-    want.extend(strs(&["˥", "˩"]));
-    assert_eq!(r.unknown, want);
-    assert!(r.no_sound.is_empty() && r.ignored_marks.is_empty(), "{r:?}");
+    assert!(r.is_empty(), "{r:?}");
     // a capital, a digit, a click, a typo
     assert_eq!(skipped_ipa("Ab2ǃ").unknown, strs(&["A", "2", "ǃ"]));
 }
@@ -35,7 +31,7 @@ fn unknown_symbols_are_reported_the_owners_example() {
 fn transcription_delimiters_are_structure() {
     // what people paste from Wiktionary: /phonemic/ and [phonetic]; only the real gaps are named
     let bare = skipped_ipa("ɕiɛ˥˩");
-    assert!(bare.unknown.iter().any(|s| s == "˥") && bare.unknown.iter().any(|s| s == "˩"));
+    assert!(bare.is_empty(), "{bare:?}");
     assert_eq!(skipped_ipa("/ɕiɛ/"), skipped_ipa("ɕiɛ"));
     assert_eq!(skipped_ipa("[ɕiɛ˥˩]"), bare);
     assert_eq!(skipped_ipa("/ɕiɛ˥˩/ [ɕiɛ˥˩]"), bare);
@@ -46,9 +42,9 @@ fn transcription_delimiters_are_structure() {
 
 #[test]
 fn order_is_input_order_and_each_item_once() {
-    assert_eq!(skipped_ipa("˩a˥˩˥a˩").unknown, strs(&["˩", "˥"]));
-    let r = skipped_ipa("n̥ n̥ a n̥ aʲ aʲ");
-    assert_eq!(r.ignored_marks, strs(&["n̥", "aʲ"]));
+    // ˩ and ˥ are tone marks now; a mark outside the X-SAMPA table stays reported
+    let r = skipped_ipa("n\u{350} n\u{350} a n\u{350} a\u{350} a\u{350}");
+    assert_eq!(r.ignored_marks, strs(&["n\u{350}", "a\u{350}"]));
 }
 
 #[test]
@@ -71,25 +67,23 @@ fn the_syllabic_and_non_syllabic_marks_are_not_reported() {
 
 #[test]
 fn a_syllabic_mark_is_not_shown_beside_a_mark_that_is_reported() {
-    // n + devoicing ring + syllabic mark reports the ring only
-    assert_eq!(skipped_ipa("n\u{325}\u{329}").ignored_marks, strs(&["n\u{325}"]));
-    assert_eq!(skipped_ipa("n\u{329}\u{325}").ignored_marks, strs(&["n\u{325}"]));
+    // an unrecognised mark is reported once, without the syllabic mark beside it
+    assert_eq!(skipped_ipa("n\u{350}\u{329}").ignored_marks, strs(&["n\u{350}"]));
+    assert_eq!(skipped_ipa("n\u{329}\u{350}").ignored_marks, strs(&["n\u{350}"]));
     // an unknown letter is still reported, without the mark
     assert_eq!(skipped_ipa("\u{298}\u{329}").unknown, strs(&["\u{298}"]));
 }
 
 #[test]
 fn marks_that_are_not_modelled_or_cannot_apply_are_reported_with_their_letter() {
-    // a devoicing ring and a nasal tilde on a consonant are not modelled
-    assert_eq!(skipped_ipa("n\u{325}").ignored_marks, strs(&["n\u{325}"]));
-    assert_eq!(skipped_ipa("m\u{303}").ignored_marks, strs(&["m\u{303}"]));
-    // ʲ after a vowel, ʱ after a voiceless stop, and a vowel mark on a consonant after a length mark
-    assert_eq!(skipped_ipa("aʲ").ignored_marks, strs(&["aʲ"]));
-    assert_eq!(skipped_ipa("pʱ").ignored_marks, strs(&["pʱ"]));
-    assert_eq!(skipped_ipa("mː\u{303}").ignored_marks, strs(&["m\u{303}"]));
-    // the letter is still said: nothing else is reported
-    let r = skipped_ipa("n\u{325}a");
-    assert!(r.unknown.is_empty() && r.no_sound.is_empty(), "{r:?}");
+    // a mark outside the X-SAMPA/IPA table is still reported
+    for ipa in ["n\u{350}", "m\u{350}", "a\u{350}", "p\u{350}"] {
+        assert_eq!(skipped_ipa(ipa).ignored_marks, strs(&[ipa]), "{ipa:?}");
+    }
+    // marks the engine now reads on any segment: no report
+    for ipa in ["n\u{325}", "m\u{303}", "aʲ", "pʱ", "mː\u{303}", "a\u{325}", "a\u{330}", "t\u{32A}"] {
+        assert!(skipped_ipa(ipa).is_empty(), "{ipa:?}: {:?}", skipped_ipa(ipa));
+    }
     // a mark with nothing before it to carry it
     assert_eq!(skipped_ipa("ʲa").ignored_marks, strs(&["ʲ"]));
     assert_eq!(skipped_ipa("\u{325}a").unknown, strs(&["\u{25CC}\u{325}"]));
@@ -105,12 +99,39 @@ fn the_three_kinds_together() {
     // ɔ̃ and ʰ are read; n̥ keeps its letter and loses its ring; ʏ now has a calibrated vowel, so
     // this checks the mark and unknown kinds together.
     let lone = skipped_ipa("ʏ");
-    let r = skipped_ipa("bɔ̃ʒuʁ n̥ pʰa ʏ");
-    assert_eq!(r, SkippedIpa { unknown: vec![], no_sound: lone.no_sound, ignored_marks: strs(&["n\u{325}"]) });
-    let r = skipped_ipa("A n̥ ˥ ʏ");
-    assert_eq!((r.unknown, r.ignored_marks), (strs(&["A", "˥"]), strs(&["n\u{325}"])));
+    let r = skipped_ipa("bɔ̃ʒuʁ n\u{350} pʰa ʏ");
+    assert_eq!(r, SkippedIpa { unknown: vec![], no_sound: lone.no_sound, ignored_marks: strs(&["n\u{350}"]) });
+    let r = skipped_ipa("A n\u{350} ˥ ʏ");
+    assert_eq!((r.unknown, r.ignored_marks), (strs(&["A"]), strs(&["n\u{350}"])));
 }
 
+
+#[test]
+fn every_xsampa_diacritic_is_read() {
+    // Combining marks from the X-SAMPA diacritic table.
+    let marks = [
+        "\u{308}", "\u{31F}", "\u{320}", "\u{30C}", "\u{325}", "\u{329}", "\u{2BC}",
+        "\u{2E4}", "\u{302}", "\u{32F}", "\u{2DE}", "\u{303}", "\u{318}",
+        "\u{33A}", "\u{30F}", "\u{31C}", "\u{32A}", "\u{334}", "\u{2E0}", "\u{301}",
+        "\u{1DC4}", "\u{2B0}", "\u{2B2}", "\u{330}", "\u{300}", "\u{2E1}", "\u{304}",
+        "\u{33B}", "\u{33C}", "\u{207F}", "\u{339}", "\u{31E}", "\u{319}", "\u{31D}",
+        "\u{1DC8}", "\u{30B}", "\u{324}", "\u{2C0}", "\u{32C}", "\u{2B7}", "\u{306}",
+        "\u{33D}", "\u{1DC5}",
+    ];
+    for mark in marks {
+        let ipa = format!("a{mark}");
+        assert!(skipped_ipa(&ipa).is_empty(), "{ipa:?}: {:?}", skipped_ipa(&ipa));
+    }
+    // modifier letters and tone letters X-SAMPA emits after the sound
+    for ipa in ["aʲ", "aʷ", "aʰ", "aʱ", "aˠ", "aˤ", "aˀ", "a˞", "aˡ", "aⁿ", "aʼ", "a˥", "a˦", "a˧", "a˨", "a˩", "aꜛ", "aꜜ", "a↗", "a↘"] {
+        assert!(skipped_ipa(ipa).is_empty(), "{ipa:?}: {:?}", skipped_ipa(ipa));
+    }
+    // the unreleased mark is read on a stop, not on a vowel
+    assert!(skipped_ipa("t\u{31A}").is_empty());
+    // the tokenizer keeps the mark names for the planner
+    let tok = tokenize_ipa("t\u{32A}");
+    assert_eq!(tok[0].marks.as_deref(), Some(&["dental".to_string()][..]), "{tok:?}");
+}
 /// The "no sound" kind is derived from the tokenizer's symbols and the planner's vowel table and
 /// inventory, never a list of its own: feed every symbol the tokenizer knows, and the kind is
 /// exactly the ones the planner cannot voice.
@@ -146,8 +167,8 @@ fn no_sound_is_derived_not_listed() {
 
 #[test]
 fn warnings_make_one_line_per_kind() {
-    let r = skipped_ipa("ɕa˥ n̥");
-    assert_eq!(r.warnings(), ["not said: ˥", "mark ignored: n̥"]);
+    let r = skipped_ipa("ɕaǃ n\u{350}");
+    assert_eq!(r.warnings(), ["not said: ǃ", "mark ignored: n\u{350}"]);
     assert!(skipped_ipa("ʏ").warnings().is_empty());
     assert!(SkippedIpa::default().warnings().is_empty());
 }

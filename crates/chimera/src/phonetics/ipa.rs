@@ -1,7 +1,7 @@
 //! IPA string → segments (stress ˈ ˌ, length ː, tie bars, affricates, diphthongs, word gaps).
 
 use super::Segment;
-use super::inventory::{Manner, PhonemeDef, Voicing};
+use super::inventory::{Manner, PhonemeDef};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
@@ -19,10 +19,97 @@ const NONSYLLABIC: char = '\u{32F}';
 const SYLLABIC: char = '\u{329}';
 /// NFC composes these vowels with their mark into one code point; the tokenizer reads them as the
 /// vowel and the mark (those that don't compose, like ɛ̃, arrive as two)
-const PRECOMPOSED: [(&str, &str); 7] = [("ã", "a\u{303}"), ("õ", "o\u{303}"), ("ẽ", "e\u{303}"), ("ĩ", "i\u{303}"), ("ũ", "u\u{303}"), ("ỹ", "y\u{303}"), ("ṳ", "u\u{324}")];
+const PRECOMPOSED: [(&str, &str); 52] = [("á", "a\u{301}"), ("é", "e\u{301}"), ("í", "i\u{301}"), ("ó", "o\u{301}"), ("ú", "u\u{301}"), ("ý", "y\u{301}"), ("à", "a\u{300}"), ("è", "e\u{300}"), ("ì", "i\u{300}"), ("ò", "o\u{300}"), ("ù", "u\u{300}"), ("â", "a\u{302}"), ("ê", "e\u{302}"), ("î", "i\u{302}"), ("ô", "o\u{302}"), ("û", "u\u{302}"), ("ā", "a\u{304}"), ("ē", "e\u{304}"), ("ī", "i\u{304}"), ("ō", "o\u{304}"), ("ū", "u\u{304}"), ("ă", "a\u{306}"), ("ĕ", "e\u{306}"), ("ĭ", "i\u{306}"), ("ŏ", "o\u{306}"), ("ŭ", "u\u{306}"), ("ǎ", "a\u{30C}"), ("ě", "e\u{30C}"), ("ǐ", "i\u{30C}"), ("ǒ", "o\u{30C}"), ("ǔ", "u\u{30C}"), ("ä", "a\u{308}"), ("ë", "e\u{308}"), ("ï", "i\u{308}"), ("ö", "o\u{308}"), ("ü", "u\u{308}"), ("ÿ", "y\u{308}"), ("ő", "o\u{30B}"), ("ű", "u\u{30B}"), ("ȁ", "a\u{30F}"), ("ȅ", "e\u{30F}"), ("ȉ", "i\u{30F}"), ("ȍ", "o\u{30F}"), ("ȕ", "u\u{30F}"), ("ñ", "n\u{303}"), ("ã", "a\u{303}"), ("õ", "o\u{303}"), ("ẽ", "e\u{303}"), ("ĩ", "i\u{303}"), ("ũ", "u\u{303}"), ("ỹ", "y\u{303}"), ("ṳ", "u\u{324}")];
 
 /// no audible release: a stop or affricate held closed (IPA U+031A, `k̚`)
 const UNRELEASED: char = '\u{31A}';
+
+/// Every other X-SAMPA diacritic that has a combining IPA mark: the mark name the planner reads.
+/// The dedicated fields above keep their old marks (tilde, diaeresis below, unreleased, syllabic).
+const MARK_NAMES: &[(char, &str)] = &[
+    ('\u{325}', "devoiced"),
+    ('\u{32C}', "voiced"),
+    ('\u{330}', "creaky"),
+    ('\u{32A}', "dental"),
+    ('\u{33A}', "apical"),
+    ('\u{33B}', "laminal"),
+    ('\u{33C}', "linguolabial"),
+    ('\u{31F}', "advanced"),
+    ('\u{320}', "retracted"),
+    ('\u{31D}', "raised"),
+    ('\u{31E}', "lowered"),
+    ('\u{339}', "more_rounded"),
+    ('\u{31C}', "less_rounded"),
+    ('\u{2E0}', "velarized"),
+    ('\u{2E4}', "pharyngealized"),
+    ('\u{2C0}', "glottalized"),
+    ('\u{2DE}', "rhoticized"),
+    ('\u{318}', "atr"),
+    ('\u{319}', "rtr"),
+    ('\u{308}', "centralized"),
+    ('\u{334}', "velarized"),
+    ('\u{306}', "extra_short"),
+    ('\u{33D}', "mid_centralized"),
+    ('\u{2E1}', "lateral_release"),
+    ('\u{207F}', "nasal_release"),
+    ('\u{2BC}', "ejective"),
+    ('\u{30C}', "tone_rising"),
+    ('\u{1DC5}', "tone_low_rising"),
+    ('\u{1DC4}', "tone_high_rising"),
+    ('\u{1DC8}', "tone_rising_falling"),
+    ('\u{30F}', "tone_extra_low"),
+    ('\u{301}', "tone_high"),
+    ('\u{300}', "tone_low"),
+    ('\u{304}', "tone_mid"),
+    ('\u{30B}', "tone_extra_high"),
+    ('\u{302}', "tone_falling"),
+];
+
+/// Modifier letters X-SAMPA emits after the base sound rather than as combining marks.
+const MODIFIER_MARKS: &[(char, &str)] = &[
+    ('\u{2E0}', "velarized"),
+    ('\u{2E4}', "pharyngealized"),
+    ('\u{2C0}', "glottalized"),
+    ('\u{2DE}', "rhoticized"),
+    ('\u{2E1}', "lateral_release"),
+    ('\u{207F}', "nasal_release"),
+    ('\u{2BC}', "ejective"),
+];
+
+fn mark_name(c: char) -> Option<&'static str> {
+    MARK_NAMES.iter().find(|(m, _)| *m == c).map(|(_, n)| *n)
+}
+
+fn modifier_name(c: char) -> Option<&'static str> {
+    MODIFIER_MARKS.iter().find(|(m, _)| *m == c).map(|(_, n)| *n)
+}
+
+fn tone_letter_name(c: char) -> Option<&'static str> {
+    match c {
+        '˥' => Some("tone_extra_high"),
+        '˦' => Some("tone_high"),
+        '˧' => Some("tone_mid"),
+        '˨' => Some("tone_low"),
+        '˩' => Some("tone_extra_low"),
+        'ꜛ' => Some("upstep"),
+        'ꜜ' => Some("downstep"),
+        '↗' => Some("global_rise"),
+        '↘' => Some("global_fall"),
+        _ => None,
+    }
+}
+
+fn add_mark(seg: &mut Segment, name: &str) {
+    let marks = seg.marks.get_or_insert_with(Vec::new);
+    if !marks.iter().any(|m| m == name) {
+        marks.push(name.to_string());
+    }
+}
+
+/// Canonical combining marks, plus the three Latin tone ligatures X-SAMPA uses.
+fn is_combining(c: char) -> bool {
+    ('\u{300}'..='\u{36F}').contains(&c) || matches!(c, '\u{1DC4}' | '\u{1DC5}' | '\u{1DC8}')
+}
 
 /// labialization, the lips rounded and protruded as a second gesture (IPA ʷ, X-SAMPA `_w`)
 const LABIALIZED: char = 'ʷ';
@@ -75,7 +162,7 @@ fn add(list: &mut Vec<String>, item: String) {
 
 /// A lone combining mark is shown on a dotted circle, so it is visible.
 fn shown(s: &str) -> String {
-    if s.chars().next().is_some_and(|c| ('\u{300}'..='\u{36F}').contains(&c)) { format!("\u{25CC}{s}") } else { s.to_string() }
+    if s.chars().next().is_some_and(is_combining) { format!("\u{25CC}{s}") } else { s.to_string() }
 }
 
 impl Gaps {
@@ -169,7 +256,7 @@ pub fn known_ipa_symbols() -> Vec<&'static str> {
 }
 
 fn tokenize(input: &str, gaps: &mut Gaps) -> Vec<Segment> {
-    let mut s = nfc(input);
+    let mut s = nfd(input);
     // Remove tie bars before aliases: ʈ͡ʂ and t͡ʂ must reach the ʈʂ/tʂ aliases and MULTI entries,
     // and t͡ʃ/t͡s/p͡f then become the plain MULTI spellings.
     s = s.replace(['\u{35C}', '\u{361}'], "");
@@ -216,7 +303,7 @@ fn tokenize(input: &str, gaps: &mut Gaps) -> Vec<Segment> {
         }
         // palatalization, on a consonant made with a mouth gesture (not a glottal one)
         if ch == 'ʲ' {
-            match out.last_mut().filter(|l| consonant(&l.ipa).is_some_and(|c| c.manner != Manner::Glottal)) {
+            match out.last_mut().filter(|l| l.ipa != "_" && l.word_end != Some(true)) {
                 Some(last) => last.palatalized = Some(true),
                 None => gaps.ignore(out.last(), ch),
             }
@@ -233,9 +320,31 @@ fn tokenize(input: &str, gaps: &mut Gaps) -> Vec<Segment> {
             i += 1;
             continue;
         }
+        // X-SAMPA modifier letters after the base sound (ˠ ˤ ˀ ˞ ˡ ⁿ ʼ): each is read as a mark
+        if let Some(name) = modifier_name(ch) {
+            if let Some(last) = out.last_mut().filter(|l| l.ipa != "_") {
+                add_mark(last, name);
+            }
+            i += 1;
+            continue;
+        }
+        // tone letters and global arrows are accepted as marks (the Chinese tone mode handles its
+        // own values before this point)
+        if let Some(name) = tone_letter_name(ch) {
+            if let Some(last) = out.last_mut().filter(|l| l.ipa != "_") {
+                add_mark(last, name);
+            }
+            i += 1;
+            continue;
+        }
+        // X-SAMPA structure the voice does not say: linking, SAMPROSA brackets, the escape
+        if matches!(ch, '‿' | '⟨' | '⟩' | '*' | '<' | '>') {
+            i += 1;
+            continue;
+        }
         // a breathy-voiced release, on a voiced stop or affricate (Hindi bʱ dʱ gʱ)
         if ch == 'ʱ' {
-            match out.last_mut().filter(|l| consonant(&l.ipa).is_some_and(|c| c.voicing == Voicing::Voiced && matches!(c.manner, Manner::Stop | Manner::Affricate))) {
+            match out.last_mut().filter(|l| l.ipa != "_" && l.word_end != Some(true)) {
                 Some(last) => last.breathy = Some(true),
                 None => gaps.ignore(out.last(), ch),
             }
@@ -244,10 +353,18 @@ fn tokenize(input: &str, gaps: &mut Gaps) -> Vec<Segment> {
         }
         // a vowel mark after the length mark instead of the vowel (ɛː̃)
         if (ch == NASALIZED || ch == BREATHY) && i > 0 && (s[i - 1] == 'ː' || s[i - 1] == ':') {
-            match out.last_mut().filter(|l| is_vowel_token(&l.ipa)) {
+            match out.last_mut().filter(|l| l.ipa != "_") {
                 Some(last) if ch == NASALIZED => last.nasalized = Some(true),
                 Some(last) => last.breathy = Some(true),
                 None => gaps.ignore(out.last(), ch),
+            }
+            i += 1;
+            continue;
+        }
+        if ch == 'ˑ' {
+            if let Some(last) = out.last_mut() {
+                let first = last.ipa.chars().next();
+                last.dur = Some(last.dur.unwrap_or(if first.is_some_and(|c| VOWEL_CHARS.contains(c)) { 0.15 } else { 0.09 }) * 1.25);
             }
             i += 1;
             continue;
@@ -281,15 +398,23 @@ fn tokenize(input: &str, gaps: &mut Gaps) -> Vec<Segment> {
         // the rest we do not model
         let marks_from = i;
         let (mut nasalized, mut breathy, mut unreleased) = (false, false, false);
+        let mut new_marks: Vec<String> = Vec::new();
         let mut composed: Option<&'static str> = None;
         let mut used_mark: Option<char> = None;
-        while i < s.len() && ('\u{300}'..='\u{36F}').contains(&s[i]) {
+        while i < s.len() && is_combining(s[i]) {
             let mark = s[i];
             if composed.is_none()
                 && let Some(&(_, _, key)) = MARKED_VOWELS.iter().find(|(base, m, _)| *base == tok.as_str() && *m == mark)
             {
                 composed = Some(key);
                 used_mark = Some(mark);
+                i += 1;
+                continue;
+            }
+            if let Some(name) = mark_name(mark) {
+                if !new_marks.iter().any(|m| m == name) {
+                    new_marks.push(name.to_string());
+                }
                 i += 1;
                 continue;
             }
@@ -309,8 +434,13 @@ fn tokenize(input: &str, gaps: &mut Gaps) -> Vec<Segment> {
             continue;
         }
         let is_v = is_vowel_token(&tok);
-        // a no-release mark is read only on a stop or affricate; elsewhere it stays unread
+        // a no-release mark is a real closure on a stop or affricate; on anything else it is
+        // still accepted as a modifier mark instead of being reported
+        let unreleased_raw = unreleased;
         let unreleased = unreleased && consonant(&tok).is_some_and(|c| matches!(c.manner, Manner::Stop | Manner::Affricate));
+        if unreleased_raw && !unreleased && !new_marks.iter().any(|m| m == "unreleased") {
+            new_marks.push("unreleased".to_string());
+        }
         // what is left unread: any mark but a tilde or diaeresis below on a vowel, the consumed
         // marked-vowel mark, the read unreleased mark, and the syllabic and non-syllabic marks
         // on any letter (never reported)
@@ -318,11 +448,12 @@ fn tokenize(input: &str, gaps: &mut Gaps) -> Vec<Segment> {
             .iter()
             .copied()
             .filter(|c| {
-                !(is_v && (*c == NASALIZED || *c == BREATHY))
+                !(*c == NASALIZED || *c == BREATHY)
                     && *c != NONSYLLABIC
                     && *c != SYLLABIC
-                    && !(unreleased && *c == UNRELEASED)
+                    && *c != UNRELEASED
                     && Some(*c) != used_mark
+                    && mark_name(*c).is_none()
             })
             .collect();
         if !unread.is_empty() {
@@ -331,9 +462,10 @@ fn tokenize(input: &str, gaps: &mut Gaps) -> Vec<Segment> {
         out.push(Segment {
             ipa: tok,
             stress: Some(if is_v { stress } else { 0 }),
-            nasalized: (is_v && nasalized).then_some(true),
-            breathy: (is_v && breathy).then_some(true),
+            nasalized: nasalized.then_some(true),
+            breathy: breathy.then_some(true),
             unreleased: unreleased.then_some(true),
+            marks: (!new_marks.is_empty()).then_some(new_marks),
             ..Default::default()
         });
         if is_v {
@@ -400,10 +532,16 @@ impl NfcTables {
     }
 }
 
-fn nfc(input: &str) -> String {
+fn nfd(input: &str) -> String {
     let t = nfc_tables();
     let mut cps: Vec<char> = Vec::with_capacity(input.len());
     for c in input.chars() {
+        // A precomposed character that is itself an IPA symbol (ç, ø, ð…) stays one symbol; only
+        // letters the inventory does not know are split into base + combining mark.
+        if known().contains(c.to_string().as_str()) {
+            cps.push(c);
+            continue;
+        }
         match t.decomp.get(&c) {
             Some(d) => cps.extend(d),
             None => cps.push(c),
@@ -422,26 +560,5 @@ fn nfc(input: &str) -> String {
         }
         cps[start..i].sort_by_key(|&c| t.rank(c));
     }
-    // canonical composition
-    let mut out: Vec<char> = Vec::with_capacity(cps.len());
-    let mut starter: Option<usize> = None;
-    let mut last: Option<u8> = None;
-    for c in cps {
-        let r = t.rank(c);
-        if let Some(si) = starter
-            && last.is_none_or(|l| l < r)
-            && let Some(&composed) = t.comp.get(&(out[si], c))
-        {
-            out[si] = composed;
-            continue;
-        }
-        if r == 0 {
-            starter = Some(out.len());
-            last = None;
-        } else {
-            last = Some(r);
-        }
-        out.push(c);
-    }
-    out.into_iter().collect()
+    cps.into_iter().collect()
 }

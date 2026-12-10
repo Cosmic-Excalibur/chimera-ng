@@ -16,10 +16,10 @@ fn unreleased_is_read_on_a_stop_and_not_reported() {
 }
 
 #[test]
-fn unreleased_stays_unread_on_a_nasal() {
-    let r = skipped_ipa("n̚");
-    assert_eq!(r.ignored_marks, vec!["n̚".to_string()]);
+fn unreleased_on_a_nasal_is_read_as_a_modifier_mark() {
+    assert!(skipped_ipa("n̚").is_empty());
     assert_eq!(tokenize_ipa("n̚")[0].unreleased, None);
+    assert_eq!(tokenize_ipa("n̚")[0].marks.as_deref(), Some(&["unreleased".to_string()][..]));
 }
 
 #[test]
@@ -31,8 +31,9 @@ fn calibrated_marked_vowels_are_typeable() {
         assert!(skipped_ipa(v).is_empty(), "{v}: {:?}", skipped_ipa(v));
         assert!(is_vowel(v, BodyMix::MALE), "{v} has no vowel entry");
     }
-    // an unrelated mark on u is still reported, and the English u is unchanged
-    assert_eq!(skipped_ipa("u̥").ignored_marks, vec!["u̥".to_string()]);
+    // a devoicing mark on u is read as a modifier, and the English u is unchanged
+    assert!(skipped_ipa("u̥").is_empty());
+    assert_eq!(tokenize_ipa("u̥")[0].marks.as_deref(), Some(&["devoiced".to_string()][..]));
     assert_eq!(tokenize_ipa("u")[0].ipa, "u");
 }
 

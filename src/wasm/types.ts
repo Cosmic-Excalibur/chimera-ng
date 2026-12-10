@@ -177,6 +177,8 @@ export interface Segment {
   breathy?: boolean;
   /** a vowel that is a glide off the vowel before it, reached over this long (s): one movement, not a second held vowel */
   glide?: number;
+  /** X-SAMPA/IPA modifiers the tokenizer read, in canonical names (`dental`, `raised`, `extra_short`, `high_tone`…); the planner approximates them acoustically. */
+  marks?: string[];
   /** a long sound: this many times the duration rules' length (Turkish's vowel before ğ) */
   length?: number;
   /** a stop or affricate held closed: no audible release (IPA U+031A, "k̚") */

@@ -208,3 +208,35 @@ describe("all affricates", () => {
     }
   });
 });
+
+describe("all X-SAMPA diacritics", () => {
+  test("the whole diacritic table converts", () => {
+    const pairs: Array<[string, string]> = [
+      ["a_\"", "ä"], ["a_+", "a̟"], ["a_-", "a̠"], ["a_/", "ǎ"], ["a_R", "ǎ"],
+      ["a_0", "ḁ"], ["a_=", "a̩"], ["a_>", "aʼ"], ["a_?\\", "aˤ"], ["a_F", "â"],
+      ["a_^", "a̯"], ["a_}", "a̚"], ["a`", "a˞"], ["a~", "ã"], ["a_A", "a̘"],
+      ["a_a", "a̺"], ["a_B", "ȁ"], ["a_B_L", "a᷅"], ["a_c", "a̜"], ["a_d", "a̪"],
+      ["a_e", "a̴"], ["a_G", "aˠ"], ["a_H", "á"], ["a_H_T", "a᷄"], ["a_h", "aʰ"],
+      ["a_j", "aʲ"], ["a_k", "a̰"], ["a_L", "à"], ["a_l", "aˡ"], ["a_M", "ā"],
+      ["a_m", "a̻"], ["a_N", "a̼"], ["a_n", "aⁿ"], ["a_O", "a̹"], ["a_o", "a̞"],
+      ["a_q", "a̙"], ["a_r", "a̝"], ["a_R_F", "a᷈"], ["a_T", "a̋"], ["a_t", "a̤"],
+      ["a_v", "a̬"], ["a_w", "aʷ"], ["a_X", "ă"], ["a_x", "a̽"], ["a_?", "aˀ"],
+      ["r\\", "ɹ"], ["<T>", "˥"], ["<H>", "˦"], ["<M>", "˧"], ["<L>", "˨"], ["<B>", "˩"],
+      ["<BT>", "˩˥"], ["<TB>", "˥˩"], ["<HT>", "˧˥"], ["<BL>", "˩˧"], ["<HTH>", "˧˥˧"],
+      ["<R>", "↗"], ["<F>", "↘"], ["<^>", "ꜛ"], ["<!>", "ꜜ"], ["</>", "↗"], ["<\\>", "↘"],
+    ];
+    for (const [x, ipa] of pairs) expect(xsampaToIpa(x)).toBe(ipa);
+  });
+
+  test("the common marks round-trip back to X-SAMPA", () => {
+    for (const [x, ipa] of [
+      ["t_0", "t̥"], ["t_d", "t̪"], ["a_?", "aˀ"], ["a_?\\", "aˤ"], ["a_x", "a̽"],
+      ["a_/", "ǎ"], ["a_B_L", "a᷅"], ["a_H_T", "a᷄"], ["a_R_F", "a᷈"], ["a_e", "a̴"],
+      ["a_G", "aˠ"], ["a_r", "a̝"], ["a_o", "a̞"], ["a_n", "aⁿ"], ["a_l", "aˡ"],
+      ["a_O", "a̹"], ["a_c", "a̜"], ["a_A", "a̘"], ["a_q", "a̙"], ["a_X", "ă"],
+      ["a_\"", "ä"], ["a:\\", "aˑ"], ["a_}", "a̚"], ["r\\", "ɹ"],
+    ] as Array<[string, string]>) {
+      expect(ipaToXsampa(ipa)).toBe(x);
+    }
+  });
+});

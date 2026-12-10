@@ -76,6 +76,11 @@ pub struct Segment {
     /// None: a vowel of its own
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub glide: Option<f64>,
+    /// X-SAMPA/IPA modifiers the tokenizer read but that are not one of the dedicated fields
+    /// above, in input order and canonical names (`dental`, `raised`, `extra_short`, `high_tone`…).
+    /// The planner applies an articulatory approximation; they are never reported as ignored marks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marks: Option<Vec<String>>,
     /// a long sound: it lasts this many times what the duration rules give it (Turkish's vowel
     /// before ğ, "dağ" [daː]); None: as they give. An explicit `dur` wins.
     #[serde(default, skip_serializing_if = "Option::is_none")]
