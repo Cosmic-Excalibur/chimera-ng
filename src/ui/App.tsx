@@ -15,7 +15,7 @@ import { Segmented, Toggle } from "./components/Controls.tsx";
 import { Chip, Screen } from "./components/Screen.tsx";
 import { SpeakRight, speechInfo, speechSlots, speechWords } from "./components/SpeakPanel.tsx";
 import { BestiaryRight } from "./components/BestiaryPanel.tsx";
-import { LearnPage } from "./components/LearnPanel.tsx";
+import { LearnRight } from "./components/LearnPanel.tsx";
 import { CreatureView } from "./components/CreatureView.tsx";
 import { BeatboxRight, BeatOverlay, beatInfo, beatSlots } from "./components/BeatboxPanel.tsx";
 import { SingRight, singInfo, singWords } from "./components/SingPanel.tsx";
@@ -202,7 +202,7 @@ function LeftScreen() {
   return (
     <Screen className="left" focus lead={bestiary ? undefined : <BodyControl />} label={bestiary ? "Live creature airway" : "Live vocal tract"} tools={<ViewToggles />}>
       <Suspense fallback={null}>
-        {bestiary ? <CreatureView /> : mode === "speak" ? <Face slots={speechSlots} info={speechInfo} overlay={speechWords} /> : mode === "sing" ? <Face info={singInfo} overlay={singWords} /> : mode === "beatbox" ? <Face slots={beatSlots} info={beatInfo} showFormants={false} /> : <Face />}
+        {bestiary ? <CreatureView /> : mode === "speak" || mode === "learn" ? <Face slots={speechSlots} info={speechInfo} overlay={speechWords} /> : mode === "sing" ? <Face info={singInfo} overlay={singWords} /> : mode === "beatbox" ? <Face slots={beatSlots} info={beatInfo} showFormants={false} /> : <Face />}
       </Suspense>
       {mode === "beatbox" && <BeatOverlay />}
     </Screen>
@@ -273,14 +273,8 @@ function Wall() {
     <div className={`app text-colors mode-${mode}${inPlugin ? " in-plugin" : ""}`}>
       <TopBar />
       <main className={`wall wall-${mode}`}>
-        {mode === "learn" ? (
-          <LearnPage />
-        ) : (
-          <>
-            <LeftScreen />
-            {mode === "play" ? <PlayRight /> : mode === "speak" ? <SpeakRight /> : mode === "sing" ? <SingRight /> : mode === "beatbox" ? <BeatboxRight /> : <BestiaryRight />}
-          </>
-        )}
+        <LeftScreen />
+        {mode === "play" ? <PlayRight /> : mode === "speak" ? <SpeakRight /> : mode === "sing" ? <SingRight /> : mode === "beatbox" ? <BeatboxRight /> : mode === "learn" ? <LearnRight /> : <BestiaryRight />}
       </main>
       {inPlugin && <ResizeGrip />}
     </div>

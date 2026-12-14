@@ -6,6 +6,8 @@ import { speakPhrases } from "../speech.ts";
 import { useStore } from "../store.ts";
 import { Chip, Screen } from "./Screen.tsx";
 import { Segmented } from "./Controls.tsx";
+import { TubeView } from "./TubeView.tsx";
+import { Stroboscope } from "./Stroboscope.tsx";
 
 // Pulmonic consonants: rows are manner, columns are place. Empty cells are null.
 const PLACES = ["Bilabial", "Labiodental", "Dental", "Alveolar", "Postalveolar", "Alveolo-palatal", "Retroflex", "Palatal", "Velar", "Uvular", "Pharyngeal", "Glottal"];
@@ -269,8 +271,8 @@ function VowelTable(props: { onSay: (v: string) => void }) {
   );
 }
 
-/** The Learn tab: reference charts that can be heard. */
-export function LearnPage() {
+/** The Learn tab's right column: reference charts that can be heard, with the tube and folds below. */
+export function LearnRight() {
   const start = useStore((s) => s.start);
   const body = useStore((s) => s.body);
   const f0 = useStore((s) => s.source.f0);
@@ -287,7 +289,7 @@ export function LearnPage() {
   const onVowel = (v: string) => void say(`ˈ${v}`);
 
   return (
-    <div className="learn">
+    <div className="right right-learn">
       <header className="learn-head">
         <div>
           <h1>Learn</h1>
@@ -331,6 +333,12 @@ export function LearnPage() {
           <VowelTable onSay={onVowel} />
         </Screen>
       )}
+      <Screen watch className="s-tube" title="Tube" sub="Glottis to lips">
+        <TubeView />
+      </Screen>
+      <Screen watch className="s-folds" title="Vocal folds" sub="Slowed 100×">
+        <Stroboscope />
+      </Screen>
     </div>
   );
 }

@@ -2982,15 +2982,30 @@ html.in-browser .resize-grip {
 }
 
 /* ---------- Learn */
-.wall-learn {
-  grid-template-columns: minmax(0, 1fr);
+.right-learn {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(min-content, 1fr) minmax(min-content, 150px);
+  grid-template-areas: "head head" "nav nav" "chart chart" "tube folds";
 }
 
-.learn {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
+.right-learn .learn-head {
+  grid-area: head;
+}
+
+.right-learn .learn-nav {
+  grid-area: nav;
+}
+
+.right-learn .learn-screen {
+  grid-area: chart;
+}
+
+.right-learn .s-tube {
+  grid-area: tube;
+}
+
+.right-learn .s-folds {
+  grid-area: folds;
 }
 
 .learn-head {
@@ -3043,45 +3058,50 @@ html.in-browser .resize-grip {
   text-transform: uppercase;
 }
 
-.learn .screen-body {
+.right-learn .learn-screen .screen-body {
   min-height: 0;
 }
 
-.learn .chart-scroll {
+.right-learn .s-tube .screen-body,
+.right-learn .s-folds .screen-body {
+  min-height: 96px;
+}
+
+.right-learn .chart-scroll {
   padding: 4px 14px 8px;
   overflow-x: auto;
 }
 
-.learn .ipa-chart {
+.right-learn .ipa-chart {
   min-width: 600px;
 }
 
-.learn .consonant-chart {
-  min-width: 1040px;
+.right-learn .consonant-chart {
+  min-width: 640px;
 }
 
-.learn .affricate-chart {
+.right-learn .affricate-chart {
   min-width: 560px;
 }
 
-.learn .affricate-scroll {
+.right-learn .affricate-scroll {
   max-height: min(470px, 60vh);
   overflow-y: auto;
 }
 
-.learn .affricate-scroll thead th {
+.right-learn .affricate-scroll thead th {
   position: sticky;
   top: 0;
   z-index: 1;
   background: #000;
 }
 
-.learn .affricate-chart thead th:first-child,
-.learn .affricate-chart tbody th {
+.right-learn .affricate-chart thead th:first-child,
+.right-learn .affricate-chart tbody th {
   width: 176px;
 }
 
-.learn .affricate-chart tr.group th {
+.right-learn .affricate-chart tr.group th {
   padding-top: 8px;
   padding-bottom: 2px;
   color: var(--blue);
@@ -3089,18 +3109,18 @@ html.in-browser .resize-grip {
   text-shadow: var(--glow-blue);
 }
 
-.learn .vowel-chart {
+.right-learn .vowel-chart {
   min-width: 520px;
   max-width: 780px;
   margin: 0 auto;
 }
 
-.learn .vowel-chart thead th:first-child,
-.learn .vowel-chart tbody th {
+.right-learn .vowel-chart thead th:first-child,
+.right-learn .vowel-chart tbody th {
   width: 112px;
 }
 
-.learn .vowel-chart td {
+.right-learn .vowel-chart td {
   height: 40px;
 }
 
@@ -3155,5 +3175,13 @@ html.in-browser .resize-grip {
   }
   .learn-head h1 {
     font-size: 15px;
+  }
+}
+
+@media (max-width: 640px) {
+  .right-learn {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas: "head" "nav" "chart" "tube" "folds";
   }
 }
