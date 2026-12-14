@@ -253,3 +253,10 @@ describe("Suzhou fricative vowels", () => {
     expect(ipaChineseToXsampa("yᶻ23")).toBe("y_z_23");
   });
 });
+
+describe("Speak's default example", () => {
+  test("ni25 xɑu̯2112 round-trips to the X-SAMPA form", () => {
+    expect(ipaChineseToXsampa("ni25 xɑu̯2112")).toBe("ni_25 xAu_^_2112");
+    expect(xsampaChineseToIpa("ni_25 xAu_^_2112")).toBe("ni25 xɑu̯2112");
+  });
+});

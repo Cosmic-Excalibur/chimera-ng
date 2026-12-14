@@ -66,6 +66,7 @@ export function ScoreView() {
     const X = (t: number) => left + ((t - T0) / (T1 - T0)) * (right - left);
     const now = planNow(sp);
     const f0s: { t: number; f: number }[] = [];
+    const drawnLabels: { text: string; x: number; y: number; w: number }[] = [];
     for (const g of plan.gestures) {
       if (g.targets.f0 !== undefined) {
         f0s.push({ t: (g.t0 + g.t1) / 2, f: g.targets.f0 });
@@ -85,9 +86,17 @@ export function ScoreView() {
       p.lineTo(x1, yb);
       beam(ctx, p, ROWS[r].color, act > 0.05 ? 1.5 : 1.1, { alpha: act > 0.05 ? 0.6 + 0.4 * act : isVowel ? 0.42 : 0.75, hot: act > 0.5 });
       const lbl = g.label === "aspiration" || g.label === "voiceless" ? "OPEN" : g.label === "velum" ? "LOWERED" : g.label;
-      // only inside its own trapezoid (a wider label ran over the sides and its neighbours)
-      if (lbl && labelWidth(ctx, lbl, GESTURE) <= x1 - x0 - 6) {
-        label(ctx, lbl, (xa + xb) / 2, yb - 4, { ...GESTURE, color: isVowel && act < 0.05 ? mix(core(ROWS[r].color), "#000000", 0.25) : core(ROWS[r].color) });
+      // only inside its own trapezoid (a wider label ran over the sides and its neighbours);
+      // a consonant can have several overlapping gestures (the velar fricative splits tbX/tbY),
+      // so draw its label once rather than one copy per gesture
+      if (lbl) {
+        const lw = labelWidth(ctx, lbl, GESTURE);
+        const lx = (xa + xb) / 2, ly = yb - 4;
+        const clash = drawnLabels.some((d) => d.text === lbl && Math.abs(d.x - lx) < (d.w + lw) / 2 && Math.abs(d.y - ly) < 3);
+        if (lw <= x1 - x0 - 6 && !clash) {
+          label(ctx, lbl, lx, ly, { ...GESTURE, color: isVowel && act < 0.05 ? mix(core(ROWS[r].color), "#000000", 0.25) : core(ROWS[r].color) });
+          drawnLabels.push({ text: lbl, x: lx, y: ly, w: lw });
+        }
       }
     }
     // the pitch contour
@@ -120,7 +129,10 @@ export function ScoreView() {
       tri.lineTo(x, top - 3);
       tri.closePath();
       beam(ctx, tri, V.white, 1.1);
-      label(ctx, `${Math.max(0, now).toFixed(2)} S`, x + 8, top - 4, { size: LABEL_MIN, color: mix(V.white, "#000000", 0.2), ls: 0.12 });
+      const timeLabel = `${Math.max(0, now).toFixed(2)} S`;
+      const timeW = labelWidth(ctx, timeLabel, { size: LABEL_MIN, ls: 0.12 });
+      const atRight = x + 8 + timeW > w - 2;
+      label(ctx, timeLabel, atRight ? x - 8 : x + 8, top - 4, { size: LABEL_MIN, color: mix(V.white, "#000000", 0.2), ls: 0.12, align: atRight ? "right" : "left" });
     }
   });
   return <canvas ref={ref} className="score-canvas" aria-label="Gestural score of the current utterance: which articulator moves, when, and how they overlap" role="img" />;

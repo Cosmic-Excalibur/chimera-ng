@@ -15,6 +15,7 @@ import { Segmented, Toggle } from "./components/Controls.tsx";
 import { Chip, Screen } from "./components/Screen.tsx";
 import { SpeakRight, speechInfo, speechSlots, speechWords } from "./components/SpeakPanel.tsx";
 import { BestiaryRight } from "./components/BestiaryPanel.tsx";
+import { LearnPage } from "./components/LearnPanel.tsx";
 import { CreatureView } from "./components/CreatureView.tsx";
 import { BeatboxRight, BeatOverlay, beatInfo, beatSlots } from "./components/BeatboxPanel.tsx";
 import { SingRight, singInfo, singWords } from "./components/SingPanel.tsx";
@@ -119,6 +120,7 @@ function TopBar() {
                 { value: "sing", label: "Sing" },
                 { value: "bestiary", label: "Bestiary" },
                 { value: "beatbox", label: "Beatbox" },
+                { value: "learn", label: "Learn" },
               ]
         }
       />
@@ -271,8 +273,14 @@ function Wall() {
     <div className={`app text-colors mode-${mode}${inPlugin ? " in-plugin" : ""}`}>
       <TopBar />
       <main className={`wall wall-${mode}`}>
-        <LeftScreen />
-        {mode === "play" ? <PlayRight /> : mode === "speak" ? <SpeakRight /> : mode === "sing" ? <SingRight /> : mode === "beatbox" ? <BeatboxRight /> : <BestiaryRight />}
+        {mode === "learn" ? (
+          <LearnPage />
+        ) : (
+          <>
+            <LeftScreen />
+            {mode === "play" ? <PlayRight /> : mode === "speak" ? <SpeakRight /> : mode === "sing" ? <SingRight /> : mode === "beatbox" ? <BeatboxRight /> : <BestiaryRight />}
+          </>
+        )}
       </main>
       {inPlugin && <ResizeGrip />}
     </div>

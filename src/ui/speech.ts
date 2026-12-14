@@ -39,7 +39,7 @@ const SPEECH_KEY = "chimera-ng-speech";
 function defaultSpeech(): { text: string; ipa: boolean; chinese: boolean; xsampa: boolean; rate: number } {
   return inPlugin
     ? { text: "Hello. Can you hear me?", ipa: false, chinese: false, xsampa: false, rate: 1 }
-    : { text: "ni25 hɑu212", ipa: false, chinese: true, xsampa: false, rate: 1 };
+    : { text: "ni25 xɑu̯2112", ipa: false, chinese: true, xsampa: false, rate: 1 };
 }
 
 /** The last text/mode/rate this browser said (Sing keeps its own the same way). */
