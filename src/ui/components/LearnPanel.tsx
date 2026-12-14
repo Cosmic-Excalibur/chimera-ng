@@ -2,10 +2,10 @@ import { useState } from "react";
 import { engine } from "../../audio/AudioEngine.ts";
 import { inPlugin } from "../../audio/pluginBridge.ts";
 import { tokenizeIpa } from "../../wasm/engine.ts";
-import { speakPhrases } from "../speech.ts";
+import { speakPhrases, useSpeech } from "../speech.ts";
 import { useStore } from "../store.ts";
 import { Chip, Screen } from "./Screen.tsx";
-import { Segmented } from "./Controls.tsx";
+import { Segmented, Slider } from "./Controls.tsx";
 import { TubeView } from "./TubeView.tsx";
 import { Stroboscope } from "./Stroboscope.tsx";
 
@@ -276,6 +276,8 @@ export function LearnRight() {
   const start = useStore((s) => s.start);
   const body = useStore((s) => s.body);
   const f0 = useStore((s) => s.source.f0);
+  const rate = useSpeech((s) => s.rate);
+  const editSpeech = useSpeech((s) => s.edit);
   const [vowel, setVowel] = useState("ɑ");
   const [chart, setChart] = useState<"consonants" | "affricates" | "vowels">("consonants");
 
@@ -283,7 +285,7 @@ export function LearnRight() {
     if (inPlugin) return engine.pluginSayIpa(ipa);
     await start();
     if (!useStore.getState().started) return;
-    speakPhrases([{ segments: tokenizeIpa(ipa), intonation: "flat" }], { body, rate: 1, f0 });
+    speakPhrases([{ segments: tokenizeIpa(ipa), intonation: "flat" }], { body, rate, f0 });
   };
   const onPad = (c: string) => void say(`ˈ${vowel}${c}${vowel}`);
   const onVowel = (v: string) => void say(`ˈ${v}`);
@@ -294,6 +296,9 @@ export function LearnRight() {
         <div>
           <h1>Learn</h1>
           <p>The sound inventory the voice uses. Click a symbol to hear it.</p>
+        </div>
+        <div className="learn-rate">
+          <Slider label="Rate" value={rate} min={0.5} max={1.8} onChange={(v) => editSpeech({ rate: v })} format={(v) => `${v.toFixed(2)}×`} />
         </div>
       </header>
       <div className="learn-nav">
