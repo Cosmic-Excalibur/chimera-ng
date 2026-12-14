@@ -42,6 +42,13 @@ function defaultSpeech(): { text: string; ipa: boolean; chinese: boolean; xsampa
     : { text: "ni25 xɑu̯2112", ipa: false, chinese: true, xsampa: false, rate: 1 };
 }
 
+/** The old default is replaced once so a browser that never edited it sees the new example. */
+function migratedText(text: string): string {
+  if (text === "ni25 hɑu212") return "ni25 xɑu̯2112";
+  if (text === "ni_25 hAu_212") return "ni_25 xAu_^_2112";
+  return text;
+}
+
 /** The last text/mode/rate this browser said (Sing keeps its own the same way). */
 function keptSpeech(): { text: string; ipa: boolean; chinese: boolean; xsampa: boolean; rate: number } {
   const d = defaultSpeech();
@@ -52,7 +59,7 @@ function keptSpeech(): { text: string; ipa: boolean; chinese: boolean; xsampa: b
     const xsampa = typeof k.xsampa === "boolean" ? k.xsampa : d.xsampa;
     const chinese = xsampa ? true : typeof k.chinese === "boolean" ? k.chinese : d.chinese;
     return {
-      text: typeof k.text === "string" ? k.text : d.text,
+      text: migratedText(typeof k.text === "string" ? k.text : d.text),
       ipa: xsampa ? false : chinese ? false : typeof k.ipa === "boolean" ? k.ipa : d.ipa,
       chinese,
       xsampa,
