@@ -3772,9 +3772,20 @@ html.in-browser .resize-grip {
   cursor: pointer;
 }
 
+.tone-reset-graph svg,
+.tone-point-edit .tone-point-delete svg {
+  pointer-events: none;
+}
+
 .tone-reset-graph:hover {
-  color: var(--blue);
-  border-color: var(--blue-dim);
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.tone-reset-graph:active:not(:disabled) {
+  color: #b9311f;
+  border-color: #b9311f;
+  filter: brightness(0.85);
 }
 
 .tone-zoom {
@@ -3941,6 +3952,7 @@ html.in-browser .resize-grip {
   border: 1px solid var(--line);
   border-radius: 3px;
   color: var(--text-dim);
+  cursor: pointer;
 }
 
 .tone-point-edit .tone-point-delete:hover:not(:disabled) {
@@ -4098,4 +4110,8 @@ button:hover:not(:disabled) {
 
 button:active:not(:disabled) {
   filter: brightness(1.2);
+}
+
+.tone-point-edit .tone-point-delete:disabled {
+  cursor: default;
 }

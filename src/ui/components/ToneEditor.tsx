@@ -166,7 +166,9 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
       const lo = d.i > 0 ? points[d.i - 1].t + 0.01 : 0;
       const hi = d.i < points.length - 1 ? points[d.i + 1].t - 0.01 : 1;
       const s = snap(rawT, rawL, e.shiftKey);
-      movePoint(d.i, clamp(s.t, lo, hi), s.level);
+      // The first and last samples stay at their time; only their level can move.
+      const endpoint = d.i === 0 || d.i === points.length - 1;
+      movePoint(d.i, endpoint ? points[d.i].t : clamp(s.t, lo, hi), s.level);
       return;
     }
     if (d.kind === "pan") {
@@ -318,7 +320,7 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
         <span className="tone-hint">Drag the background to pan levels; drag the small handles to shape a gap; right-click a curve to reset it.</span>
         <div className="tone-graph-actions">
           <button type="button" className="tone-reset-graph" onClick={resetGraph} title="Reset the curve to three flat level-3 samples" aria-label="Reset the curve">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M20 11a8 8 0 1 0-2.34 5.66" />
               <path d="M20 4v7h-7" />
             </svg>
@@ -348,8 +350,8 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
             <text x={M.left - 8} y={y(l) + 3} textAnchor="end" className="tone-axis-text">{l}</text>
           </g>
         ))}
-        {Array.from({ length: divisions + 1 }, (_, k) => (
-          <line key={k} x1={x(k / divisions)} x2={x(k / divisions)} y1={M.top} y2={H - M.bottom} className="tone-grid" />
+        {points.map((p, k) => (
+          <line key={`t-${k}`} x1={x(p.t)} x2={x(p.t)} y1={M.top} y2={H - M.bottom} className="tone-grid" />
         ))}
         <text x={M.left} y={H - 8} className="tone-axis-text">0</text>
         <text x={W - M.right} y={H - 8} textAnchor="end" className="tone-axis-text">1</text>
@@ -390,7 +392,7 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
         <div ref={editRef} className="tone-point-edit" style={editPos ? { left: editPos.left, top: editPos.top } : { visibility: "hidden" }} onPointerDown={(e) => e.stopPropagation()}>
           <label>
             t
-            <input type="number" step="0.01" min={0} max={1} value={ePoint.t.toFixed(2)} onChange={(e) => {
+            <input type="number" step="0.01" min={0} max={1} value={ePoint.t.toFixed(2)} disabled={edit === 0 || edit === points.length - 1} title={edit === 0 || edit === points.length - 1 ? "The end samples stay at their time" : undefined} onChange={(e) => {
               const lo = edit! > 0 ? points[edit! - 1].t + 0.01 : 0, hi = edit! < points.length - 1 ? points[edit! + 1].t - 0.01 : 1;
               movePoint(edit!, clamp(Number(e.target.value), lo, hi), ePoint.level);
             }} />
