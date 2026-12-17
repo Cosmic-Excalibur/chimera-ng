@@ -5,6 +5,7 @@ import { useSing, playTune, stopSinging, soundingSyllable, sungNow, TUNES, ensur
 import { engine } from "../../audio/AudioEngine.ts";
 import { canRecord, Clip } from "../../song/record.ts";
 import { mouthWords } from "../mouthWords.ts";
+import { ScrollArea } from "./ScrollArea.tsx";
 import { V } from "../colors.ts";
 import { Keys, MidiButton } from "./Keys.tsx";
 import { ActionBar, PrimaryButton } from "./ActionBar.tsx";
@@ -63,8 +64,9 @@ function Lyrics() {
         placeholder="Type the words to sing"
         title="Sing sings these words to the tune, a line to each of its phrases. Each key sings the next syllable; hold a key while you press the next one to sing legato. A lone “-” between words holds a vowel over several notes; hyphens split a word your way (“ti-ger”)."
       />
-      <div className="syllables" role="group" aria-label="Syllables. Each note sings the marked one; choose another to start there.">
-        {syllables.map((s, i) => (
+      <ScrollArea className="lyrics-scroll" label="Lyrics scroll">
+        <div className="syllables" role="group" aria-label="Syllables. Each note sings the marked one; choose another to start there.">
+          {syllables.map((s, i) => (
           <span key={i} className={`syl-wrap${s.wordEnd ? " word-end" : ""}`}>
             <button
               className={`syl${!demo && i === cursor ? " next" : ""}${i === at ? " now" : ""}${i < done ? " sung" : ""}${s.melisma ? " held" : ""}`}
@@ -81,11 +83,12 @@ function Lyrics() {
             )}
           </span>
         ))}
-        {!syllables.length && <span className="dim">No words: the keys sing “ah”.</span>}
-        <Chip toggle={false} className="from-start" onClick={() => setCursor(0)} disabled={cursor === 0 && !demo}>
-          From the start
-        </Chip>
-      </div>
+          {!syllables.length && <span className="dim">No words: the keys sing “ah”.</span>}
+          <Chip toggle={false} className="from-start" onClick={() => setCursor(0)} disabled={cursor === 0 && !demo}>
+            From the start
+          </Chip>
+        </div>
+      </ScrollArea>
     </div>
   );
 }

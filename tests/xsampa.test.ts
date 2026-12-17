@@ -47,6 +47,8 @@ describe("X-SAMPA", () => {
     expect(xsampaChineseToIpa("(ni_25 hAu_212)_51*1.2")).toBe("(ni25 hɑu212)51*1.2");
     expect(xsampaChineseToIpa("(s\\`2^_51 pA_55)_51")).toBe("(ʂʅ51 pɑ55)51");
     expect(xsampaChineseToIpa("ni25")).toBe("niøɫ"); // unprefixed digits are X-SAMPA vowels
+    expect(xsampaChineseToIpa("ni_[高平]")).toBe("ni[高平]");
+    expect(xsampaChineseToIpa("ni[高平]")).toBe("ni[高平]");
   });
 
   test("Chinese IPA and X-SAMPA round-trip both ways", () => {
@@ -59,6 +61,7 @@ describe("X-SAMPA", () => {
     expect(ipaChineseToXsampa("ɿ55")).toBe("1^_55");
     expect(xsampaChineseToIpa("1^_55")).toBe("ɿ55");
     expect(ipaChineseToXsampa("(ni25 hɑu212)51")).toBe("(ni_25 hAu_212)_51");
+    expect(ipaChineseToXsampa("ni[高平]")).toBe("ni[高平]");
   });
 
   test("general IPA to X-SAMPA", () => {

@@ -5,6 +5,7 @@ import { tokenizeIpa, VOWELS } from "../../wasm/engine.ts";
 import { speakPhrases, useSpeech } from "../speech.ts";
 import { useStore } from "../store.ts";
 import { canonicalIpa } from "../ipaAliases.ts";
+import { ScrollArea } from "./ScrollArea.tsx";
 import { Chip, Screen } from "./Screen.tsx";
 import { Segmented, Slider } from "./Controls.tsx";
 import { TubeView } from "./TubeView.tsx";
@@ -29,6 +30,8 @@ const CONSONANT_EXTRA: { desc: string; ipa: string }[] = [
   { desc: "labial–velar approximant", ipa: "w" },
   { desc: "labial–palatal approximant", ipa: "ɥ" },
   { desc: "velarized alveolar lateral", ipa: "ɫ" },
+  { desc: "voiceless epiglottal trill", ipa: "ʜ" },
+  { desc: "voiced epiglottal trill", ipa: "ʢ" },
 ];
 
 type AffricateRow = { place: string; voiceless?: string; voiced?: string };
@@ -389,17 +392,23 @@ export function LearnRight() {
       </div>
       {chart === "consonants" && (
         <Screen className="learn-screen" title="Consonants" sub="Pulmonic. Voiceless · voiced.">
-          <ConsonantTable vowel={vowel} onPad={onPad} />
+          <ScrollArea className="learn-scroll" label="Learn chart scroll">
+            <ConsonantTable vowel={vowel} onPad={onPad} />
+          </ScrollArea>
         </Screen>
       )}
       {chart === "affricates" && (
         <Screen className="learn-screen" title="Affricates" sub="One segment, not a stop + fricative">
-          <AffricateTable vowel={vowel} onPad={onPad} />
+          <ScrollArea className="learn-scroll" label="Learn chart scroll">
+            <AffricateTable vowel={vowel} onPad={onPad} />
+          </ScrollArea>
         </Screen>
       )}
       {chart === "vowels" && (
         <Screen className="learn-screen" title="Vowels" sub="IPA quadrilateral. Unrounded · rounded.">
-          <VowelTable onSay={onVowel} />
+          <ScrollArea className="learn-scroll" label="Learn chart scroll">
+            <VowelTable onSay={onVowel} />
+          </ScrollArea>
         </Screen>
       )}
       <Screen watch className="s-tube" title="Tube" sub="Glottis to lips">

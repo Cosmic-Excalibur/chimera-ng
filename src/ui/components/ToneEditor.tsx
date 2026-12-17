@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { toneLevels, useSettings, type CustomTone, type TonePoint } from "../settings.ts";
+import { normalizedControls, straightControls, useSettings, type CustomTone, type TonePoint } from "../settings.ts";
 import { Segmented } from "./Controls.tsx";
 
 const W = 600, H = 320;
@@ -10,27 +10,39 @@ const freq = (level: number) => 2 ** (((level - 3) * TONE_STEP) / 12);
 
 const sortPoints = (points: TonePoint[]) => [...points].sort((a, b) => a.t - b.t);
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const bezier = (a: number, b: number, c: number, d: number, u: number) => {
+  const v = 1 - u;
+  return v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * c + u * u * u * d;
+};
+const SNAP_PX = 7;
 
-/** The drawn curve and a small dot per sample point; drag to edit, right-click to add/edit. */
+/** One curve segment drawn through its four cubic Bezier points. */
+function segmentPath(p0: TonePoint, c1: TonePoint, c2: TonePoint, p1: TonePoint, x: (t: number) => number, y: (l: number) => number) {
+  let d = "";
+  for (let k = 0; k <= 28; k++) {
+    const u = k / 28;
+    d += `${k === 0 ? "M" : "L"}${x(bezier(p0.t, c1.t, c2.t, p1.t, u)).toFixed(1)} ${y(bezier(p0.level, c1.level, c2.level, p1.level, u)).toFixed(1)}`;
+  }
+  return d;
+}
+
+/** The drawn curve, sample points, and one pair of Bezier handles per segment. */
 function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>) => void }) {
   const { tone } = props;
   const [view, setView] = useState({ min: 1, max: 5 });
   const [selected, setSelected] = useState<number | null>(null);
+  const [selectedSegment, setSelectedSegment] = useState<number | null>(null);
   const [edit, setEdit] = useState<number | null>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const drag = useRef<{ i: number } | null>(null);
+  const drag = useRef<{ kind: "point"; i: number } | { kind: "control"; segment: number; which: "c1" | "c2" } | null>(null);
   const zoomDrag = useRef<{ y: number; min: number; max: number; moved: boolean } | null>(null);
   const points = useMemo(() => sortPoints(tone.points), [tone.points]);
+  const controls = useMemo(() => normalizedControls(points, tone.controls), [points, tone.controls]);
   const fLo = freq(view.min), fHi = freq(view.max);
   const y = (level: number) => M.top + PH * (1 - (freq(level) - fLo) / Math.max(1e-9, fHi - fLo));
   const x = (t: number) => M.left + t * PW;
   const levelAt = (py: number) => 3 + (12 / TONE_STEP) * Math.log2(fLo + (1 - (py - M.top) / PH) * (fHi - fLo));
   const timeAt = (px: number) => clamp((px - M.left) / PW, 0, 1);
-  const setPoints = (next: TonePoint[], sel = selected) => {
-    const sorted = sortPoints(next);
-    props.onChange({ points: sorted });
-    if (sel != null) setSelected(sortPoints(next).findIndex((p) => p === sorted[Math.min(sel, sorted.length - 1)]));
-  };
   const svgPoint = (e: React.PointerEvent | React.MouseEvent) => {
     const el = svg.current;
     const p = el?.createSVGPoint();
@@ -39,7 +51,7 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
     const q = p.matrixTransform(el.getScreenCTM()!.inverse());
     return { x: q.x, y: q.y };
   };
-  const hit = (px: number, py: number) => {
+  const hitPoint = (px: number, py: number) => {
     let best = -1, d = 13;
     points.forEach((p, i) => {
       const dd = Math.hypot(x(p.t) - px, y(p.level) - py);
@@ -47,43 +59,120 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
     });
     return best;
   };
-  const snapT = (t: number, divisions: number, off: boolean) => (off ? clamp(t, 0, 1) : clamp(Math.round(t * divisions) / divisions, 0, 1));
-  const snapLevel = (l: number, off: boolean) => (off ? l : Math.round(l));
-
+  const hitControl = (px: number, py: number): { segment: number; which: "c1" | "c2" } | null => {
+    let best: { segment: number; which: "c1" | "c2" } | null = null, d = 12;
+    controls.forEach((c, segment) => {
+      (["c1", "c2"] as const).forEach((which) => {
+        const p = c[which];
+        const dd = Math.hypot(x(p.t) - px, y(p.level) - py);
+        if (dd < d) { d = dd; best = { segment, which }; }
+      });
+    });
+    return best;
+  };
+  const hitSegment = (px: number, py: number) => {
+    let best = -1, d = 10;
+    controls.forEach((c, i) => {
+      const a = points[i], b = points[i + 1];
+      if (!a || !b) return;
+      for (let k = 0; k <= 32; k++) {
+        const u = k / 32;
+        const dd = Math.hypot(x(bezier(a.t, c.c1.t, c.c2.t, b.t, u)) - px, y(bezier(a.level, c.c1.level, c.c2.level, b.level, u)) - py);
+        if (dd < d) { d = dd; best = i; }
+      }
+    });
+    return best;
+  };
+  /** Snap only when a drag comes close to a grid line: just past the line stays free. */
+  const snap = (t: number, level: number, off: boolean) => {
+    if (off) return { t, level };
+    const divisions = Math.max(1, points.length);
+    const gT = Math.round(t * divisions) / divisions;
+    const gL = Math.round(level);
+    return {
+      t: Math.abs(x(t) - x(gT)) <= SNAP_PX ? gT : t,
+      level: Math.abs(y(level) - y(gL)) <= SNAP_PX ? gL : level,
+    };
+  };
+  /** Move a sample and carry its adjacent handles with it, keeping each handle inside its gap. */
+  const movePoint = (i: number, t: number, level: number) => {
+    const next = points.map((q) => ({ ...q }));
+    const dt = t - next[i].t, dl = level - next[i].level;
+    next[i] = { t, level };
+    const nextC = controls.map((c) => ({ c1: { ...c.c1 }, c2: { ...c.c2 } }));
+    for (const seg of [i - 1, i]) {
+      const c = nextC[seg];
+      if (!c) continue;
+      const a = next[seg], b = next[seg + 1];
+      for (const which of ["c1", "c2"] as const) {
+        c[which] = { t: clamp(c[which].t + dt, a.t, b.t), level: c[which].level + dl };
+      }
+    }
+    props.onChange({ points: next, controls: nextC });
+  };
   const onDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.button !== 0) return;
     const p = svgPoint(e);
-    const i = hit(p.x, p.y);
-    if (i < 0) { setSelected(null); setEdit(null); return; }
-    setSelected(i);
-    drag.current = { i };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    const i = hitPoint(p.x, p.y);
+    if (i >= 0) {
+      setSelected(i); setSelectedSegment(null); setEdit(null);
+      drag.current = { kind: "point", i };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
+    const c = hitControl(p.x, p.y);
+    if (c) {
+      setSelected(null); setSelectedSegment(c.segment); setEdit(null);
+      drag.current = { kind: "control", ...c };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
+    setSelected(null); setSelectedSegment(null); setEdit(null);
   };
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const d = drag.current;
     if (!d) return;
     const p = svgPoint(e);
-    const next = points.map((q) => ({ ...q }));
-    const at = next[d.i];
-    const lo = d.i > 0 ? next[d.i - 1].t + 0.01 : 0;
-    const hi = d.i < next.length - 1 ? next[d.i + 1].t - 0.01 : 1;
-    const off = e.shiftKey;
-    at.t = clamp(snapT(timeAt(p.x), Math.max(1, points.length), off), lo, hi);
-    at.level = snapLevel(levelAt(p.y), off);
-    props.onChange({ points: sortPoints(next) });
+    if (d.kind === "point") {
+      const rawT = timeAt(p.x), rawL = levelAt(p.y);
+      const lo = d.i > 0 ? points[d.i - 1].t + 0.01 : 0;
+      const hi = d.i < points.length - 1 ? points[d.i + 1].t - 0.01 : 1;
+      const s = snap(rawT, rawL, e.shiftKey);
+      movePoint(d.i, clamp(s.t, lo, hi), s.level);
+      return;
+    }
+    const c = controls[d.segment];
+    if (!c) return;
+    const a = points[d.segment], b = points[d.segment + 1];
+    const nextC = controls.map((q) => ({ c1: { ...q.c1 }, c2: { ...q.c2 } }));
+    nextC[d.segment][d.which] = { t: clamp(timeAt(p.x), a.t, b.t), level: levelAt(p.y) };
+    props.onChange({ controls: nextC });
   };
   const onUp = () => { drag.current = null; };
   const onContext = (e: React.MouseEvent<SVGSVGElement>) => {
     e.preventDefault();
     const p = svgPoint(e);
-    const i = hit(p.x, p.y);
-    if (i >= 0) { setSelected(i); setEdit(i); return; }
-    const off = e.shiftKey;
-    const addedPoint = { t: snapT(timeAt(p.x), Math.max(1, points.length), off), level: snapLevel(levelAt(p.y), off) };
-    const next = [...points, addedPoint].sort((a, b) => a.t - b.t);
-    props.onChange({ points: next });
-    setSelected(next.indexOf(addedPoint));
-    setEdit(null);
+    const i = hitPoint(p.x, p.y);
+    if (i >= 0) { setSelected(i); setSelectedSegment(null); setEdit(i); return; }
+    const c = hitControl(p.x, p.y);
+    if (c) { setSelected(null); setSelectedSegment(c.segment); setEdit(null); return; }
+    const seg = hitSegment(p.x, p.y);
+    if (seg >= 0) { setSelected(null); setSelectedSegment(seg); setEdit(null); return; }
+    // Adding never moves another sample (and no snapping here): the new point keeps the click's time.
+    const added = { t: timeAt(p.x), level: levelAt(p.y) };
+    const next = sortPoints([...points, added]);
+    if (next.length === 1) {
+      props.onChange({ points: next, controls: [] });
+      setSelected(0); setSelectedSegment(null); setEdit(null);
+      return;
+    }
+    const k = next.indexOf(added);
+    let nextC;
+    if (k === 0) nextC = [straightControls(next[0], next[1]), ...controls];
+    else if (k === next.length - 1) nextC = [...controls, straightControls(next[k - 1], next[k])];
+    else nextC = [...controls.slice(0, k - 1), straightControls(next[k - 1], next[k]), straightControls(next[k], next[k + 1]), ...controls.slice(k)];
+    props.onChange({ points: next, controls: nextC });
+    setSelected(k); setSelectedSegment(null); setEdit(null);
   };
   const zoom = (factor: number) => {
     const center = (view.min + view.max) / 2, span = clamp((view.max - view.min) * factor, 0.75, 10);
@@ -107,7 +196,6 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
     const d = zoomDrag.current;
     zoomDrag.current = null;
     if (d && !d.moved) {
-      // a plain click is a modest zoom step
       e.preventDefault();
       zoom(e.currentTarget.textContent === "+" ? 0.82 : 1.22);
     }
@@ -116,20 +204,42 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
   const ticks: number[] = [];
   for (let l = Math.ceil(view.min); l <= Math.floor(view.max); l++) ticks.push(l);
   const divisions = Math.max(1, points.length);
-  const curve = toneLevels({ ...tone, mode: "curve" });
-  const path = curve.map((level, i) => `${i === 0 ? "M" : "L"}${x(i / (curve.length - 1)).toFixed(1)} ${y(level).toFixed(1)}`).join(" ");
   const ePoint = edit != null ? points[edit] : null;
+  const segmentMid = selectedSegment != null && points[selectedSegment] && points[selectedSegment + 1] && controls[selectedSegment]
+    ? (() => {
+        const a = points[selectedSegment], b = points[selectedSegment + 1], c = controls[selectedSegment];
+        return { t: bezier(a.t, c.c1.t, c.c2.t, b.t, 0.5), level: bezier(a.level, c.c1.level, c.c2.level, b.level, 0.5) };
+      })()
+    : null;
+  const resetSegment = () => {
+    if (selectedSegment == null) return;
+    const nextC = controls.map((c) => ({ c1: { ...c.c1 }, c2: { ...c.c2 } }));
+    const a = points[selectedSegment], b = points[selectedSegment + 1];
+    if (!a || !b) return;
+    nextC[selectedSegment] = straightControls(a, b);
+    props.onChange({ controls: nextC });
+  };
 
   return (
     <div className="tone-graph">
       <div className="tone-graph-tools">
-        <Segmented<"linear" | "bezier"> label="Curve" value={tone.curve} onChange={(curve) => props.onChange({ curve })} options={[{ value: "linear", label: "Straight" }, { value: "bezier", label: "Bezier" }]} />
+        <span className="tone-hint">Drag the small handles to shape a gap; right-click a curve to reset it.</span>
         <div className="tone-zoom" aria-label="Vertical zoom">
           <button type="button" onPointerDown={zoomDown} onPointerMove={zoomMove} onPointerUp={zoomUp} onPointerCancel={zoomUp} title="Drag up/down to zoom the level axis">+</button>
           <button type="button" onPointerDown={zoomDown} onPointerMove={zoomMove} onPointerUp={zoomUp} onPointerCancel={zoomUp} title="Drag down/up to zoom the level axis">−</button>
         </div>
       </div>
-      <svg ref={svg} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Tone curve editor. Right-click to add a sample point; drag points with the left mouse button." onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onContextMenu={onContext}>
+      <svg
+        ref={svg}
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label="Tone curve editor. Drag sample points and their Bezier control handles; right-click a curve to select it or empty space to add a sample point."
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        onContextMenu={onContext}
+      >
         <rect x={M.left} y={M.top} width={PW} height={PH} className="tone-graph-bg" />
         {ticks.map((l) => (
           <g key={l}>
@@ -142,26 +252,51 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
         ))}
         <text x={M.left} y={H - 8} className="tone-axis-text">0</text>
         <text x={W - M.right} y={H - 8} textAnchor="end" className="tone-axis-text">1</text>
-        <text x={M.left - 8} y={M.top + 8} textAnchor="end" className="tone-axis-text">level</text>
-        {path && <path d={path} className="tone-curve" />}
+        {points.slice(0, -1).map((a, i) => {
+          const b = points[i + 1], c = controls[i];
+          if (!c) return null;
+          return (
+            <g key={`seg-${i}`}>
+              <line x1={x(a.t)} y1={y(a.level)} x2={x(c.c1.t)} y2={y(c.c1.level)} className="tone-handle" />
+              <line x1={x(b.t)} y1={y(b.level)} x2={x(c.c2.t)} y2={y(c.c2.level)} className="tone-handle" />
+              <path d={segmentPath(a, c.c1, c.c2, b, x, y)} className={`tone-curve${selectedSegment === i ? " on" : ""}`} />
+            </g>
+          );
+        })}
+        {controls.map((c, i) => (
+          <g key={`ctl-${i}`}>
+            <circle cx={x(c.c1.t)} cy={y(c.c1.level)} r={selectedSegment === i ? 4.5 : 3.5} className={`tone-control${selectedSegment === i ? " on" : ""}`} />
+            <circle cx={x(c.c2.t)} cy={y(c.c2.level)} r={selectedSegment === i ? 4.5 : 3.5} className={`tone-control${selectedSegment === i ? " on" : ""}`} />
+          </g>
+        ))}
         {points.map((p, i) => (
           <circle key={i} cx={x(p.t)} cy={y(p.level)} r={selected === i ? 7 : 5} className={`tone-point${selected === i ? " on" : ""}`} />
         ))}
       </svg>
+      {segmentMid && selectedSegment != null && (
+        <button
+          type="button"
+          className="tone-reset"
+          style={{ left: `${(x(segmentMid.t) / W) * 100}%`, top: `${(y(segmentMid.level) / H) * 100}%` }}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={resetSegment}
+          title="Reset this segment's control points (straight line)"
+        >
+          reset
+        </button>
+      )}
       {ePoint && (
         <div className="tone-point-edit" style={{ left: `${(x(ePoint.t) / W) * 100}%`, top: `${(y(ePoint.level) / H) * 100}%` }} onPointerDown={(e) => e.stopPropagation()}>
           <label>
             t
             <input type="number" step="0.01" min={0} max={1} value={ePoint.t.toFixed(2)} onChange={(e) => {
-              const next = points.map((q) => ({ ...q })); const at = next[edit!]; const lo = edit! > 0 ? next[edit! - 1].t + 0.01 : 0, hi = edit! < next.length - 1 ? next[edit! + 1].t - 0.01 : 1;
-              at.t = clamp(Number(e.target.value), lo, hi); props.onChange({ points: next });
+              const lo = edit! > 0 ? points[edit! - 1].t + 0.01 : 0, hi = edit! < points.length - 1 ? points[edit! + 1].t - 0.01 : 1;
+              movePoint(edit!, clamp(Number(e.target.value), lo, hi), ePoint.level);
             }} />
           </label>
           <label>
             level
-            <input type="number" step="0.1" value={ePoint.level.toFixed(1)} onChange={(e) => {
-              const next = points.map((q) => ({ ...q })); next[edit!].level = Number(e.target.value); props.onChange({ points: next });
-            }} />
+            <input type="number" step="0.1" value={ePoint.level.toFixed(1)} onChange={(e) => movePoint(edit!, ePoint.t, Number(e.target.value))} />
           </label>
           <button type="button" onClick={() => setEdit(null)} title="Close">×</button>
         </div>
@@ -199,7 +334,7 @@ function ToneCard(props: { tone: CustomTone; duplicate: boolean }) {
       ) : (
         <ToneGraph tone={tone} onChange={(patch) => editTone(tone.id, patch)} />
       )}
-      <p className="tone-hint">In the text box, write the name after a syllable in brackets: <code>ni[{tone.name || "name"}]</code>.</p>
+      <p className="tone-hint">In the text box, write the name after a syllable in brackets: <code>ni[{tone.name || "name"}]</code>; in X-SAMPA Chinese, <code>ni_[{tone.name || "name"}]</code> also works.</p>
     </section>
   );
 }

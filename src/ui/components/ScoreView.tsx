@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { usePhosphor } from "../usePhosphor.ts";
 import { engine } from "../../audio/AudioEngine.ts";
@@ -45,7 +45,14 @@ export function ScoreFollowButton() {
   const following = useScoreView((s) => s.following);
   const setFollowing = useScoreView((s) => s.setFollowing);
   return (
-    <button type="button" className={`score-follow${following ? " on" : ""}`} onClick={() => setFollowing(true)} aria-label="Follow playhead" title="Follow the playhead again">
+    <button
+      type="button"
+      className={`score-follow${following ? " on" : ""}`}
+      onClick={() => setFollowing(!following)}
+      aria-label={following ? "Stop following the playhead" : "Follow the playhead"}
+      aria-pressed={following}
+      title={following ? "Stop following the playhead" : "Follow the playhead"}
+    >
       <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
         <circle cx="10" cy="10" r="5.2" />
         <path d="M10 1.8v3M10 15.2v3M1.8 10h3M15.2 10h3" />
@@ -60,7 +67,8 @@ const clamp01 = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo,
 /** current time on the plan's clock (s), or -1 when nothing is playing */
 export function planNow(sp: SpokenPlan | null): number {
   const tele = engine.latest;
-  return sp && sp.offset !== null && tele ? tele.t.clock - sp.offset : -1;
+  if (!sp || sp.offset === null || !tele) return -1;
+  return sp.cutAt ?? tele.t.clock - sp.offset;
 }
 
 /** Gestural score of the current utterance (Articulatory Phonology), with a live playhead. */
@@ -73,7 +81,11 @@ export function ScoreView() {
   const [center, setCenter] = useState(0);
   const drag = useRef<{ x: number; pan: boolean; zoom: number; center: number; viewW: number; plotW: number; base0: number; base1: number } | null>(null);
   const view = useRef({ base0: 0, base1: 1, viewW: 1, center: 0, plotW: 1, zoom: 1 });
+  const lastCenter = useRef(0);
   useEffect(() => onPlan((p) => (planRef.current = p)), []);
+  useLayoutEffect(() => {
+    if (!following) setCenter(lastCenter.current);
+  }, [following]);
   const ref = usePhosphor(({ ctx, w, h }) => {
     const sp = planRef.current;
     const hanziChars = hanziReference ? sp?.hanzi ?? [] : [];
@@ -101,6 +113,7 @@ export function ScoreView() {
     const viewW = baseW / zoom;
     const now = planNow(sp);
     const followed = following ? (now >= 0 ? clamp01(now, base0 + viewW / 2, base1 - viewW / 2) : base0 + viewW / 2) : clamp01(center, base0 + viewW / 2, base1 - viewW / 2);
+    if (following) lastCenter.current = followed;
     const v0 = followed - viewW / 2, v1 = followed + viewW / 2;
     view.current = { base0, base1, viewW, center: followed, plotW: right - left, zoom };
     const X = (t: number) => left + ((t - v0) / viewW) * (right - left);

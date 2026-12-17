@@ -5,6 +5,11 @@ export interface TonePoint {
   t: number;
   level: number;
 }
+/** A cubic Bezier segment's two control points, in the same time/level space as the samples. */
+export interface ToneControls {
+  c1: TonePoint;
+  c2: TonePoint;
+}
 export interface CustomTone {
   id: string;
   name: string;
@@ -12,33 +17,68 @@ export interface CustomTone {
   /** five-level notation, e.g. 55 or 214 */
   levels: string;
   points: TonePoint[];
-  /** how the editor joins the sample points */
-  curve: "linear" | "bezier";
+  /** one pair of Bezier control points per gap between samples */
+  controls?: ToneControls[];
+}
+
+const sortedPoints = (points: TonePoint[]) => [...points].sort((a, b) => a.t - b.t);
+
+/** The straight-line control points for one gap: at 1/3 and 2/3 of the way from a to b. */
+export function straightControls(a: TonePoint, b: TonePoint): ToneControls {
+  const at = (u: number) => ({ t: a.t + (b.t - a.t) * u, level: a.level + (b.level - a.level) * u });
+  return { c1: at(1 / 3), c2: at(2 / 3) };
+}
+
+/** Controls for every gap; missing or stale old data falls back to straight lines. */
+export function normalizedControls(points: TonePoint[], controls?: ToneControls[]): ToneControls[] {
+  const pts = sortedPoints(points);
+  return pts.slice(0, -1).map((a, i) => {
+    const b = pts[i + 1];
+    const old = controls?.[i];
+    if (!old) return straightControls(a, b);
+    const clampT = (v: number) => Math.min(b.t, Math.max(a.t, v));
+    return {
+      c1: { t: clampT(old.c1.t), level: old.c1.level },
+      c2: { t: clampT(old.c2.t), level: old.c2.level },
+    };
+  });
+}
+
+const bezier = (a: number, b: number, c: number, d: number, u: number) => {
+  const v = 1 - u;
+  return v * v * v * a + 3 * v * v * u * b + 3 * v * u * u * c + u * u * u * d;
+};
+
+/** Solve x(u) on one cubic Bezier segment; control times stay inside the samples, so x rises. */
+function bezierU(x: number, a: TonePoint, c1: TonePoint, c2: TonePoint, b: TonePoint): number {
+  let lo = 0, hi = 1;
+  for (let k = 0; k < 32; k++) {
+    const u = (lo + hi) / 2;
+    if (bezier(a.t, c1.t, c2.t, b.t, u) < x) lo = u;
+    else hi = u;
+  }
+  return (lo + hi) / 2;
 }
 
 /** The levels the engine needs: equal time steps from the first sample to the last. */
-export function toneLevels(tone: Pick<CustomTone, "mode" | "levels" | "points" | "curve">): number[] {
+export function toneLevels(tone: Pick<CustomTone, "mode" | "levels" | "points" | "controls">): number[] {
   if (tone.mode === "levels") {
     const digits = [...tone.levels].map(Number).filter((n) => Number.isFinite(n) && n > 0);
     return digits.length ? digits : [3];
   }
-  const pts = [...tone.points].sort((a, b) => a.t - b.t);
+  const pts = sortedPoints(tone.points);
   if (!pts.length) return [3];
   if (pts.length === 1) return [pts[0].level];
+  const controls = normalizedControls(pts, tone.controls);
   const at = (x: number) => {
     if (x <= pts[0].t) return pts[0].level;
     if (x >= pts[pts.length - 1].t) return pts[pts.length - 1].level;
     let i = 0;
     while (i < pts.length - 2 && x > pts[i + 1].t) i++;
-    const a = pts[i], b = pts[i + 1];
-    const u = (x - a.t) / Math.max(1e-9, b.t - a.t);
-    if (tone.curve === "linear") return a.level + (b.level - a.level) * u;
-    // Catmull–Rom/Hermite through the sample points: a smooth Bezier-like curve
-    const p0 = pts[Math.max(0, i - 1)], p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const m0 = ((b.level - p0.level) / Math.max(1e-9, b.t - p0.t)) * (b.t - a.t);
-    const m1 = ((p3.level - a.level) / Math.max(1e-9, p3.t - a.t)) * (b.t - a.t);
-    const u2 = u * u, u3 = u2 * u;
-    return (2 * u3 - 3 * u2 + 1) * a.level + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * b.level + (u3 - u2) * m1;
+    const a = pts[i], b = pts[i + 1], c = controls[i];
+    if (!c) return a.level;
+    const u = bezierU(x, a, c.c1, c.c2, b);
+    return bezier(a.level, c.c1.level, c.c2.level, b.level, u);
   };
   const N = 33;
   return Array.from({ length: N }, (_, k) => at(k / (N - 1)));
@@ -66,7 +106,12 @@ function kept() {
       vowelTransitions: typeof k?.vowelTransitions === "boolean" ? k.vowelTransitions : initial.vowelTransitions,
       hanziReference: typeof k?.hanziReference === "boolean" ? k.hanziReference : initial.hanziReference,
       breathyFlow: typeof k?.breathyFlow === "boolean" ? k.breathyFlow : initial.breathyFlow,
-      customTones: Array.isArray(k?.customTones) ? (k.customTones as CustomTone[]) : initial.customTones,
+      customTones: Array.isArray(k?.customTones)
+        ? (k.customTones as CustomTone[]).map((t) => {
+            const points = Array.isArray(t.points) ? t.points : [];
+            return { id: t.id, name: t.name, mode: t.mode === "curve" ? "curve" : "levels", levels: t.levels ?? "55", points, controls: normalizedControls(points, t.controls) } as CustomTone;
+          })
+        : initial.customTones,
     };
   } catch {
     return initial;
@@ -80,7 +125,10 @@ export const useSettings = create<SettingsState>((set, get) => ({
   setVowelTransitions: (v) => set({ vowelTransitions: v }),
   setHanziReference: (v) => set({ hanziReference: v }),
   setBreathyFlow: (v) => set({ breathyFlow: v }),
-  addTone: () => set({ customTones: [...get().customTones, { id: newId(), name: "新声调", mode: "levels", levels: "55", curve: "linear", points: [{ t: 0, level: 5 }, { t: 0.25, level: 5 }, { t: 0.5, level: 4 }, { t: 0.75, level: 3 }, { t: 1, level: 2 }] }] }),
+  addTone: () => {
+    const points = [{ t: 0, level: 5 }, { t: 0.25, level: 5 }, { t: 0.5, level: 4 }, { t: 0.75, level: 3 }, { t: 1, level: 2 }];
+    set({ customTones: [...get().customTones, { id: newId(), name: "新声调", mode: "levels", levels: "55", points, controls: normalizedControls(points) }] });
+  },
   editTone: (id, patch) => set({ customTones: get().customTones.map((t) => (t.id === id ? { ...t, ...patch } : t)) }),
   removeTone: (id) => set({ customTones: get().customTones.filter((t) => t.id !== id) }),
 }));

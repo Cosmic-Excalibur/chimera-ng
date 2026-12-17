@@ -93,9 +93,14 @@ function SettingsButton() {
       aria-label="Settings"
       title="Settings"
     >
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="3.2" />
-        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2 2-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.1h-2.8v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1-2-2 .1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H4.7v-2.8h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 2-2 .1.1a1.7 1.7 0 0 0 1.9.3h.2a1.7 1.7 0 0 0 .9-1.6V4.7h2.8v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1 2 2-.1.1a1.7 1.7 0 0 0-.3 1.9v.2a1.7 1.7 0 0 0 1.6.9h.1v2.8h-.1a1.7 1.7 0 0 0-1.6 1Z" />
+      <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+        <g fill="currentColor">
+          {Array.from({ length: 8 }, (_, i) => (
+            <rect key={i} x="10.85" y="2.1" width="2.3" height="4.5" rx="0.9" transform={`rotate(${i * 45} 12 12)`} />
+          ))}
+        </g>
+        <circle cx="12" cy="12" r="6.6" fill="none" stroke="currentColor" strokeWidth="1.7" />
+        <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.7" />
       </svg>
     </button>
   );

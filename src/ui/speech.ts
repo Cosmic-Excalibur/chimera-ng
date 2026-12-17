@@ -133,6 +133,8 @@ export interface SpokenPlan {
   syllables?: ToneSyllableOut[];
   /** Chinese characters aligned with the syllables (the hanzi reference input) */
   hanzi?: string[];
+  /** plan time at which the user stopped it: the playhead and word stay there */
+  cutAt?: number;
   warnings?: ToneWarning[];
 }
 
@@ -224,6 +226,11 @@ export async function speakText(text: string, o: { ipa: boolean; chinese?: boole
 }
 
 export function stopSpeaking(): void {
+  const p = current;
+  if (p && p.cutAt === undefined) {
+    const t = engine.voiceClock();
+    p.cutAt = p.offset !== null && t !== null ? Math.max(0, Math.min(p.plan.end, t - p.offset)) : 0;
+  }
   engine.stopSpeech();
   if (current) cutId = current.id;
 }

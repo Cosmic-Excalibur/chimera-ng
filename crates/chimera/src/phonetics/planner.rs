@@ -695,13 +695,60 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
     let end = t;
     // ---- vowel gestures: overlap neighbours so the tongue travels vowel-to-vowel
     let smooth_vowels = o.vowel_transitions.unwrap_or(true);
+    // With the setting on, give every run of adjacent vowels (a diphthong, a triphthong, or any
+    // vowel hiatus within a syllable) one continuous cross-fade, targeting the vowels at their
+    // centres instead of holding each vowel separately with a 30 ms hand-over. Off keeps the
+    // short ramps. The engine's vowel targets are a strength-weighted mean, so the cosine ramps
+    // of a run sum to one: the tract is always on its way to the next vowel, with no hand-over.
+    let smooth_runs = o.vowel_transitions == Some(true);
     let v_idx: SmallVec<[usize; INLINE_SEGMENTS]> = segs.iter().enumerate().filter(|(_, s)| s.vowel.is_some()).map(|(i, _)| i).collect();
-    for (n, &i) in v_idx.iter().enumerate() {
-        let prev = if n > 0 { times[v_idx[n - 1]].t1 } else { times[i].t0 - 0.08 };
-        let next = if n < v_idx.len() - 1 { times[v_idx[n + 1]].t0 } else { times[i].t1 + 0.08 };
-        // vowel-to-vowel through the consonant (Öhman): the previous vowel lets go early in the gap
-        // and the next one's target ramps in over most of it, so the tongue body is already near
-        // the next vowel at the release and the transitions carry the consonant's place
+    let mut vi = 0;
+    while vi < v_idx.len() {
+        let first = v_idx[vi];
+        let mut last_vi = vi;
+        while last_vi + 1 < v_idx.len() && v_idx[last_vi + 1] == v_idx[last_vi] + 1 {
+            last_vi += 1;
+        }
+        let prev = if vi > 0 { times[v_idx[vi - 1]].t1 } else { times[first].t0 - 0.08 };
+        let next = if last_vi + 1 < v_idx.len() { times[v_idx[last_vi + 1]].t0 } else { times[v_idx[last_vi]].t1 + 0.08 };
+        if smooth_runs && last_vi > vi {
+            let run = &v_idx[vi..=last_vi];
+            let centers: SmallVec<[f64; INLINE_SEGMENTS]> = run.iter().map(|&i| (times[i].t0 + times[i].t1) / 2.0).collect();
+            let n = run.len();
+            for (j, &i) in run.iter().enumerate() {
+                let target = artic_targets(segs[i].vowel.as_ref().unwrap());
+                let (t0, t1, r_in, r_out) = if j == 0 {
+                    (
+                        times[i].t0,
+                        centers[0],
+                        js_max(0.03, 0.75 * (times[i].t0 - prev)) + 0.01,
+                        centers[1] - centers[0],
+                    )
+                } else if j + 1 == n {
+                    (
+                        centers[j],
+                        times[i].t1,
+                        centers[j] - centers[j - 1],
+                        js_max(0.03, 0.4 * (next - times[i].t1)) + 0.01,
+                    )
+                } else {
+                    (
+                        centers[j],
+                        centers[j],
+                        centers[j] - centers[j - 1],
+                        centers[j + 1] - centers[j],
+                    )
+                };
+                gestures.push(Gesture::new(t0, t1, r_in, r_out, 1.0, target).label(segs[i].ipa));
+            }
+            vi = last_vi + 1;
+            continue;
+        }
+        let i = v_idx[vi];
+        let center = (times[i].t0 + times[i].t1) / 2.0;
+        let _ = center;
+        let prev = if vi > 0 { times[v_idx[vi - 1]].t1 } else { times[i].t0 - 0.08 };
+        let next = if vi + 1 < v_idx.len() { times[v_idx[vi + 1]].t0 } else { times[i].t1 + 0.08 };
         let mut r_in = if smooth_vowels { js_max(0.03, 0.75 * (times[i].t0 - prev)) + 0.01 } else { 0.005 };
         let mut r_out = if smooth_vowels { js_max(0.03, 0.4 * (next - times[i].t1)) + 0.01 } else { 0.005 };
         // a glide off the vowel right before it (`Segment::glide`): it comes in over its given time
@@ -714,6 +761,7 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
             r_out = js_max(0.01, times[i + 1].t1 - times[i + 1].t0);
         }
         gestures.push(Gesture::new(times[i].t0, times[i].t1, r_in, r_out, 1.0, artic_targets(segs[i].vowel.as_ref().unwrap())).label(segs[i].ipa));
+        vi += 1;
     }
     // utterance-initial/final consonants: lend them the nearest vowel's body posture
     // ---- consonant gestures
@@ -806,7 +854,29 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
                 if !unreleased
                     && let Some(rel) = def.release.and_then(|r| phoneme(r, body))
                 {
-                    oral_gestures_into(&rel, &rel.targets, js_max(t0, split - 0.015), t1, 1.4, def.ipa, gestures);
+                    let start = js_max(t0, split - 0.015);
+                    if rel.manner == Manner::Trill {
+                        // A trilled release (tr, dr, pʙ, ...) is not a held trill target: give it the
+                        // same driven strikes as a standalone trill, so the articulator really
+                        // leaves and re-contacts the place while the affricate's release lasts.
+                        let release = js_max(0.0, t1 - start);
+                        let n = js_max(2.0, js_round(release * TRILL_HZ));
+                        let mut k = 0.0;
+                        while k < n {
+                            let a = start + (k / n) * release;
+                            let b = a + TRILL_STRIKE * release / n;
+                            gestures.push(Gesture::new(a, b, TRILL_RAMP, TRILL_RAMP, 40.0, artic_targets(&rel.targets)).speed(TRILL_SPEED).release_hold(TRILL_RAMP).label(def.ipa));
+                            if k + 1.0 < n {
+                                gestures.push(Gesture::new(b + 2.0 * TRILL_RAMP, a + release / n - TRILL_RAMP, TRILL_RAMP, TRILL_RAMP, 40.0, artic_targets(&trill_open(&rel.targets))).speed(TRILL_SPEED).label(def.ipa));
+                            }
+                            k += 1.0;
+                        }
+                    } else if rel.manner == Manner::Tap {
+                        // retroflex trilled affricates release through the flap ɽ: one contact
+                        oral_gestures_into(&rel, &rel.targets, start, js_min(t1, start + 0.036), 2.8, def.ipa, gestures);
+                    } else {
+                        oral_gestures_into(&rel, &rel.targets, start, t1, 1.4, def.ipa, gestures);
+                    }
                 }
             }
             Manner::Fricative | Manner::Approximant | Manner::Lateral => add_oral(&def.targets, t0, t1, 1.3, def.ipa),

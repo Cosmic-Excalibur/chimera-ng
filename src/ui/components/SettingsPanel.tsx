@@ -1,85 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useSettings } from "../settings.ts";
 import { useSpeech } from "../speech.ts";
 import { Slider, Toggle } from "./Controls.tsx";
 import { Screen } from "./Screen.tsx";
 import { ToneEditor } from "./ToneEditor.tsx";
-
-/** A settings list whose vertical scrollbar is drawn by us (the native bar is hidden). */
-function ScrollArea({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [bar, setBar] = useState({ height: 0, top: 0, scrollable: false });
-  const drag = useRef<{ y: number; top: number; maxScroll: number; maxThumb: number } | null>(null);
-  const update = () => {
-    const el = ref.current;
-    if (!el) return;
-    const max = el.scrollHeight - el.clientHeight;
-    const h = Math.max(28, (el.clientHeight / Math.max(1, el.scrollHeight)) * el.clientHeight);
-    const maxThumb = Math.max(1, el.clientHeight - h);
-    setBar({ height: h, top: max > 0 ? (el.scrollTop / max) * maxThumb : 0, scrollable: max > 1 });
-  };
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    const mo = new MutationObserver(update);
-    mo.observe(el, { childList: true, subtree: true, attributes: true });
-    window.addEventListener("resize", update);
-    return () => {
-      ro.disconnect();
-      mo.disconnect();
-      window.removeEventListener("resize", update);
-    };
-  }, []);
-  const onThumbDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const el = ref.current;
-    if (!el) return;
-    drag.current = {
-      y: e.clientY,
-      top: bar.top,
-      maxScroll: el.scrollHeight - el.clientHeight,
-      maxThumb: Math.max(1, el.clientHeight - bar.height),
-    };
-  };
-  const onThumbMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const d = drag.current, el = ref.current;
-    if (!d || !el) return;
-    const maxThumb = Math.max(1, el.clientHeight - (bar.height || 28));
-    const top = Math.min(maxThumb, Math.max(0, d.top + e.clientY - d.y));
-    el.scrollTop = (top / maxThumb) * (el.scrollHeight - el.clientHeight);
-  };
-  return (
-    <div className="settings-scroll">
-      <div className="settings-scroll-inner" ref={ref} onScroll={update}>
-        {children}
-      </div>
-      {bar.scrollable && (
-        <div className="settings-track" aria-hidden="true">
-          <div
-            className="settings-thumb"
-            role="scrollbar"
-            aria-label="Settings scroll"
-            aria-orientation="vertical"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round((bar.top / Math.max(1, (ref.current?.clientHeight ?? 1) - bar.height)) * 100)}
-            style={{ height: bar.height, top: bar.top }}
-            onPointerDown={onThumbDown}
-            onPointerMove={onThumbMove}
-            onPointerUp={() => (drag.current = null)}
-            onPointerCancel={() => (drag.current = null)}
-            onLostPointerCapture={() => (drag.current = null)}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
+import { ScrollArea } from "./ScrollArea.tsx";
 
 interface Item {
   id: string;
@@ -151,7 +76,7 @@ export function SettingsRight() {
         <div className="settings-search">
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search settings" aria-label="Search settings" />
         </div>
-        <ScrollArea>
+        <ScrollArea className="settings-scroll" label="Settings scroll">
           {shown.map((item) => (
             <section key={item.id} className={`settings-item${item.wide ? " wide" : ""}`} aria-label={item.title}>
               <div className="settings-copy">

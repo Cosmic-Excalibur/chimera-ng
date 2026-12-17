@@ -11,6 +11,7 @@ import { Chip, Screen } from "./Screen.tsx";
 import { EncoderPages, type EncoderPage } from "./Encoder.tsx";
 import { Spectrogram } from "./Spectrogram.tsx";
 import { CreatureTubes } from "./CreatureTubes.tsx";
+import { ScrollArea } from "./ScrollArea.tsx";
 
 /** Thumbnail: the creature's outline in blue with its airway traced in amber. */
 const Thumb = memo(function Thumb({ def }: { def: CreatureDef }) {
@@ -33,15 +34,17 @@ function Gallery() {
   const creature = useStore((s) => s.creature);
   const setCreature = useStore((s) => s.setCreature);
   return (
-    <div className="specimens">
-      {CREATURES.map((c) => (
-        <button key={c.id} className={`specimen${c.id === creature ? " on" : ""}`} onClick={() => setCreature(c.id)} aria-pressed={c.id === creature}>
-          <Thumb def={c} />
-          <span className="specimen-name">{c.name}</span>
-          <span className="specimen-latin">{c.latin}</span>
-        </button>
-      ))}
-    </div>
+    <ScrollArea className="specimens-scroll" label="Creature list scroll">
+      <div className="specimens">
+        {CREATURES.map((c) => (
+          <button key={c.id} className={`specimen${c.id === creature ? " on" : ""}`} onClick={() => setCreature(c.id)} aria-pressed={c.id === creature}>
+            <Thumb def={c} />
+            <span className="specimen-name">{c.name}</span>
+            <span className="specimen-latin">{c.latin}</span>
+          </button>
+        ))}
+      </div>
+    </ScrollArea>
   );
 }
 

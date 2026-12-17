@@ -31,8 +31,33 @@ export function GridResize({ mode }: { mode: string }) {
           if (g.vertical) {
             const x = cols.slice(0, g.index).reduce((a, b) => a + b, 0) + gapC * (g.index - 1) + gapC / 2;
             g.el.style.left = `${x - 4}px`;
-            g.el.style.top = "0";
-            g.el.style.height = "100%";
+            // In a tab, the column boundary only exists beside the panels that actually meet it:
+            // keep the grip and its hover line inside those panels instead of running up through
+            // the full-width rows above (Speak's Tube/Vocal folds grip used to cross the score).
+            let top = 0, height = rect.height;
+            if (parent.classList.contains("right")) {
+              const bx = rect.left + x;
+              const edge = gapC / 2 + 1.5;
+              const near = Array.from(parent.children)
+                .filter((c): c is HTMLElement => c instanceof HTMLElement && c.classList.contains("screen"))
+                .filter((c) => {
+                  const r = c.getBoundingClientRect();
+                  return Math.abs(r.right - bx) <= edge || Math.abs(r.left - bx) <= edge;
+                });
+              if (near.length) {
+                const first = near[0].getBoundingClientRect();
+                let lo = first.top, hi = first.bottom;
+                for (const c of near) {
+                  const r = c.getBoundingClientRect();
+                  lo = Math.min(lo, r.top);
+                  hi = Math.max(hi, r.bottom);
+                }
+                top = Math.max(0, lo - rect.top);
+                height = Math.max(0, hi - lo);
+              }
+            }
+            g.el.style.top = `${top}px`;
+            g.el.style.height = `${height}px`;
           } else {
             const y = rows.slice(0, g.index).reduce((a, b) => a + b, 0) + gapR * (g.index - 1) + gapR / 2;
             g.el.style.top = `${y - 4}px`;
@@ -40,7 +65,6 @@ export function GridResize({ mode }: { mode: string }) {
             g.el.style.width = "100%";
           }
         }
-        void rect;
       };
       const grab = (e: PointerEvent, grip: Grip) => {
         if (e.button !== 0) return;

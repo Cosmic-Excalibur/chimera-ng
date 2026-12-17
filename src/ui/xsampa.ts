@@ -210,6 +210,18 @@ function convertChineseBodies(
   let out = "";
   for (let i = 0; i < input.length; ) {
     const ch = input[i];
+    if (ch === "[") {
+      const close = input.indexOf("]", i + 1);
+      if (close >= 0) {
+        // A custom tone name is not X-SAMPA to convert. Keep the bracket and its text verbatim;
+        // `ni_[name]` is the X-SAMPA spelling with the tone prefix, `ni[name]` also works. The
+        // engine's tone parser sees the same `[name]` in IPA either way.
+        if (mode === "xsampa" && out.endsWith("_")) out = out.slice(0, -1);
+        out += input.slice(i, close + 1);
+        i = close + 1;
+        continue;
+      }
+    }
     if (ch === ")") {
       out += ch;
       i++;

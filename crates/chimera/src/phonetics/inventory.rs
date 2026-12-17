@@ -286,8 +286,11 @@ fn extra_affricates() -> Vec<PhonemeDef> {
         c("dr", "voiced alveolar trilled affricate", M::Affricate, Voiced, "alveolar", t(ALV_STOP), &TIP, 0.12).rel("r"),
         c("ʈɽ̊", "voiceless retroflex trilled affricate", M::Affricate, Voiceless, "retroflex", t(RETRO_STOP), TIP_CURL, 0.14).rel("ɽ"),
         c("ɖɽ", "voiced retroflex trilled affricate", M::Affricate, Voiced, "retroflex", t(RETRO_STOP), TIP_CURL, 0.12).rel("ɽ"),
-        c("ʡʜ", "voiceless epiglottal trilled affricate", M::Affricate, Voiceless, "epiglottal", epi(), &[Root, TbX, TbY], 0.14).rel("ħ"),
-        c("ʡʢ", "voiced epiglottal trilled affricate", M::Affricate, Voiced, "epiglottal", epi(), &[Root, TbX, TbY], 0.12).rel("ʕ"),
+        c("ʡʜ", "voiceless epiglottal trilled affricate", M::Affricate, Voiceless, "epiglottal", epi(), &[Root, TbX, TbY], 0.14).rel("ʜ"),
+        c("ʡʢ", "voiced epiglottal trilled affricate", M::Affricate, Voiced, "epiglottal", epi(), &[Root, TbX, TbY], 0.12).rel("ʢ"),
+        // the epiglottal trills used by the affricates above (and available on their own)
+        c("ʜ", "voiceless epiglottal trill", M::Trill, Voiceless, "epiglottal", epi(), &[Root, TbX, TbY], 0.11),
+        c("ʢ", "voiced epiglottal trill", M::Trill, Voiced, "epiglottal", epi(), &[Root, TbX, TbY], 0.11),
         c("ps", "voiceless bilabial-alveolar heterorganic affricate", M::Affricate, Voiceless, "bilabial-alveolar", t(BILABIAL), &LIPS, 0.14).rel("s"),
         c("bz", "voiced bilabial-alveolar heterorganic affricate", M::Affricate, Voiced, "bilabial-alveolar", t(BILABIAL), &LIPS, 0.12).rel("z"),
         c("pʃ", "voiceless bilabial-postalveolar heterorganic affricate", M::Affricate, Voiceless, "bilabial-postalveolar", t(BILABIAL), &LIPS, 0.14).rel("ʃ"),

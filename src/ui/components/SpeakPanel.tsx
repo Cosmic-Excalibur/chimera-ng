@@ -23,6 +23,7 @@ import { useSettings } from "../settings.ts";
 
 /** the segment sounding now in the current utterance */
 function soundingSegment(): string | null {
+  if (!speakingNow()) return null;
   const sp = currentPlan();
   const now = planNow(sp);
   if (!sp || now < 0) return null;
