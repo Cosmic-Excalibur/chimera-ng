@@ -105,25 +105,22 @@ export function toneLevels(tone: Pick<CustomTone, "mode" | "levels" | "points" |
 interface SettingsState {
   vowelTransitions: boolean;
   hanziReference: boolean;
-  breathyFlow: boolean;
   customTones: CustomTone[];
   setVowelTransitions: (v: boolean) => void;
   setHanziReference: (v: boolean) => void;
-  setBreathyFlow: (v: boolean) => void;
   addTone: () => void;
   editTone: (id: string, patch: Partial<CustomTone>) => void;
   removeTone: (id: string) => void;
 }
 
 const KEY = "chimera-ng-settings";
-const initial = { vowelTransitions: true, hanziReference: false, breathyFlow: false, customTones: [] as CustomTone[] };
+const initial = { vowelTransitions: true, hanziReference: false, customTones: [] as CustomTone[] };
 function kept() {
   try {
     const k = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<typeof initial> | null;
     return {
       vowelTransitions: typeof k?.vowelTransitions === "boolean" ? k.vowelTransitions : initial.vowelTransitions,
       hanziReference: typeof k?.hanziReference === "boolean" ? k.hanziReference : initial.hanziReference,
-      breathyFlow: typeof k?.breathyFlow === "boolean" ? k.breathyFlow : initial.breathyFlow,
       customTones: Array.isArray(k?.customTones)
         ? (k.customTones as (CustomTone & { curve?: "linear" | "bezier" })[]).map((t) => {
             const points = Array.isArray(t.points) ? t.points : [];
@@ -147,7 +144,6 @@ export const useSettings = create<SettingsState>((set, get) => ({
   ...atLoad,
   setVowelTransitions: (v) => set({ vowelTransitions: v }),
   setHanziReference: (v) => set({ hanziReference: v }),
-  setBreathyFlow: (v) => set({ breathyFlow: v }),
   addTone: () => {
     const points = defaultTonePoints();
     set({ customTones: [...get().customTones, { id: newId(), name: "新声调", mode: "levels", levels: "33", points, controls: normalizedControls(points) }] });
@@ -157,7 +153,7 @@ export const useSettings = create<SettingsState>((set, get) => ({
 }));
 useSettings.subscribe((s) => {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ vowelTransitions: s.vowelTransitions, hanziReference: s.hanziReference, breathyFlow: s.breathyFlow, customTones: s.customTones }));
+    localStorage.setItem(KEY, JSON.stringify({ vowelTransitions: s.vowelTransitions, hanziReference: s.hanziReference, customTones: s.customTones }));
   } catch {
     // no storage: the session still works
   }

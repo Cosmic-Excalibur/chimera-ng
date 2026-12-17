@@ -3760,16 +3760,15 @@ html.in-browser .resize-grip {
 }
 
 .tone-reset-graph {
+  display: grid;
+  place-items: center;
+  width: 26px;
   height: 26px;
-  padding: 0 9px;
+  padding: 0;
   border: 1px solid var(--line);
   border-radius: 3px;
   background: transparent;
   color: var(--text-dim);
-  font-family: var(--font);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   cursor: pointer;
 }
 
@@ -3887,15 +3886,14 @@ html.in-browser .resize-grip {
 }
 
 .tone-point-edit {
-  position: absolute;
+  position: fixed;
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--blue-dim);
   background: #000;
-  transform: translate(12px, -50%);
-  z-index: 2;
+  z-index: 6;
 }
 
 .tone-point-edit label {
@@ -3932,6 +3930,42 @@ html.in-browser .resize-grip {
 .tone-point-delete:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+.tone-point-edit .tone-point-delete {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--text-dim);
+}
+
+.tone-point-edit .tone-point-delete:hover:not(:disabled) {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.tone-point-edit .tone-point-delete:active:not(:disabled) {
+  color: #b9311f;
+  border-color: #b9311f;
+  filter: brightness(0.85);
+}
+
+.tone-point-edit .tone-point-close {
+  color: var(--text-dim);
+}
+
+.tone-point-edit .tone-point-close:hover {
+  color: var(--blue);
+  border-color: var(--blue-dim);
+}
+
+.tone-point-edit .tone-point-close:active {
+  color: var(--blue-dim);
+  filter: brightness(0.82);
 }
 
 .tone-point-edit button {
@@ -4051,4 +4085,17 @@ html.in-browser .resize-grip {
 .learn-copy-menu button:focus-visible {
   background: rgba(79, 182, 242, 0.18);
   color: var(--white);
+}
+
+/* ---------- generic button feedback: every enabled button gets hover/press feedback */
+button:not(:disabled) {
+  transition: filter 110ms ease;
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+button:active:not(:disabled) {
+  filter: brightness(1.2);
 }

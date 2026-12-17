@@ -288,9 +288,6 @@ pub struct PlanOptions {
     /// usual coarticulated vowel gestures; false: a short, abrupt step between them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vowel_transitions: Option<bool>,
-    /// 清音浊流: a voiceless stop/affricate releases with a breathy voiced airflow.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub breathy_flow: Option<bool>,
 }
 
 /// JS truthiness of an optional number (`if (s.f0)`: 0 and NaN are false).
@@ -1041,8 +1038,8 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
         }
         // a breathy-voiced release (Hindi bʱ): the folds part as the closure lets go and stay
         // apart into the start of the vowel
-        let breathy_from_setting = o.breathy_flow.unwrap_or(false) && def.voicing == Voicing::Voiceless;
-        if (s.breathy == Some(true) || breathy_from_setting) && !unreleased && matches!(def.manner, Manner::Stop | Manner::Affricate) {
+        // Breathiness is the explicit ʱ/IPA mark only; there is no blanket "all voiceless" mode.
+        if s.breathy == Some(true) && !unreleased && matches!(def.manner, Manner::Stop | Manner::Affricate) {
             let until = js_min(t1 + BREATHY_RELEASE, times.get(i + 1).map_or(f64::MAX, |n| n.t1));
             gestures.push(Gesture::new(t1 - 0.02, until, 0.03, 0.03, 5.0, one(ControlKey::ABDUCTION, BREATHY_ABDUCTION)).label("breathy"));
         }

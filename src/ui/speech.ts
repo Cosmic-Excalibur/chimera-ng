@@ -168,7 +168,7 @@ export function transcribe(phrases: { segments: Segment[]; intonation?: string }
 
 export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number; englishSpeech?: boolean }): SpokenPlan {
   const set = useSettings.getState();
-  const plan = planPhrases(phrases, { ...o, t0: 0, vowelTransitions: set.vowelTransitions, breathyFlow: set.breathyFlow });
+  const plan = planPhrases(phrases, { ...o, t0: 0, vowelTransitions: set.vowelTransitions });
   const id = engine.schedule({ gestures: plan.gestures.map((g: Gesture) => ({ ...g, targets: { ...g.targets } })), segments: plan.segments, end: plan.end });
   current = { plan, offset: null, id, transcription: transcribe(phrases), words: wordSpans(phrases, plan) };
   for (const l of listeners) l(current);
@@ -179,7 +179,7 @@ export function speakPhrases(phrases: { segments: Segment[]; intonation?: "state
 export function checkTone(text: string, o: { body: BodyMix; rate: number; f0: number }) {
   const set = useSettings.getState();
   const customTones = Object.fromEntries(set.customTones.filter((t) => t.name.trim()).map((t) => [t.name, toneLevels(t)]));
-  return toneIpaCheck(text, { body: o.body, t0: 0, f0: o.f0, rate: o.rate, vowelTransitions: set.vowelTransitions, breathyFlow: set.breathyFlow, customTones });
+  return toneIpaCheck(text, { body: o.body, t0: 0, f0: o.f0, rate: o.rate, vowelTransitions: set.vowelTransitions, customTones });
 }
 
 /** Say Chinese tone-IPA: IPA syllables with five-level tones, groups and equal slots. */
@@ -190,7 +190,7 @@ export function speakTone(text: string, o: { body: BodyMix; rate: number; f0: nu
   // Settings auditions a tone without requiring it to have a valid/unique name: supply it under
   // a private name and let the tone-IPA parser attach it to the [ɑ] syllable.
   if (previewLevels) customTones.__preview_tone__ = previewLevels;
-  const made = planToneSpeech(text, { body: o.body, t0: 0, f0: o.f0, rate: o.rate, vowelTransitions: set.vowelTransitions, breathyFlow: set.breathyFlow, customTones });
+  const made = planToneSpeech(text, { body: o.body, t0: 0, f0: o.f0, rate: o.rate, vowelTransitions: set.vowelTransitions, customTones });
   const hanzi = Array.from(useSpeech.getState().hanzi.replace(/\s+/g, ""));
   if (!made.plan.segments.length) return null;
   const id = engine.schedule({ gestures: made.plan.gestures.map((g: Gesture) => ({ ...g, targets: { ...g.targets } })), segments: made.plan.segments, end: made.plan.end });

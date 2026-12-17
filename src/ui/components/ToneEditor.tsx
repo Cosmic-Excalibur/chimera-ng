@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { defaultTonePoints, normalizedControls, straightControls, toneLevels, useSettings, type CustomTone, type TonePoint } from "../settings.ts";
 import { useStore } from "../store.ts";
 import { speakTone, useSpeech } from "../speech.ts";
@@ -36,6 +36,8 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
   const [selectedSegment, setSelectedSegment] = useState<number | null>(null);
   const [edit, setEdit] = useState<number | null>(null);
   const svg = useRef<SVGSVGElement>(null);
+  const editRef = useRef<HTMLDivElement>(null);
+  const [editPos, setEditPos] = useState<{ left: number; top: number } | null>(null);
   const drag = useRef<{ kind: "point"; i: number } | { kind: "control"; segment: number; which: "c1" | "c2" } | { kind: "pan"; y: number; min: number; max: number } | null>(null);
   const zoomDrag = useRef<{ y: number; min: number; max: number; moved: boolean } | null>(null);
   const points = useMemo(() => sortPoints(tone.points), [tone.points]);
@@ -280,12 +282,47 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
     setSelectedSegment(null);
   };
 
+  // The point editor is fixed to the viewport and flips/clamps so a point near either browser
+  // edge keeps its whole menu visible. Scroll/resize closes it rather than leaving it detached.
+  useLayoutEffect(() => {
+    const el = editRef.current, field = svg.current;
+    if (edit == null || !el || !field) { setEditPos(null); return; }
+    const p = points[edit];
+    if (!p) { setEditPos(null); return; }
+    const place = () => {
+      const r = field.getBoundingClientRect();
+      const px = r.left + (x(p.t) / W) * r.width;
+      const py = r.top + (y(p.level) / H) * r.height;
+      const m = el.getBoundingClientRect();
+      const margin = 8;
+      let left = px + 12;
+      if (left + m.width > window.innerWidth - margin) left = px - 12 - m.width;
+      left = Math.max(margin, Math.min(left, window.innerWidth - margin - m.width));
+      let top = py - m.height / 2;
+      top = Math.max(margin, Math.min(top, window.innerHeight - margin - m.height));
+      setEditPos({ left, top });
+    };
+    place();
+    const close = () => setEdit(null);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [edit, points, view]);
+
   return (
     <div className="tone-graph" onDragStart={(e) => e.preventDefault()}>
       <div className="tone-graph-tools">
         <span className="tone-hint">Drag the background to pan levels; drag the small handles to shape a gap; right-click a curve to reset it.</span>
         <div className="tone-graph-actions">
-          <button type="button" className="tone-reset-graph" onClick={resetGraph} title="Reset the curve to three flat level-3 samples">Reset curve</button>
+          <button type="button" className="tone-reset-graph" onClick={resetGraph} title="Reset the curve to three flat level-3 samples" aria-label="Reset the curve">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M20 11a8 8 0 1 0-2.34 5.66" />
+              <path d="M20 4v7h-7" />
+            </svg>
+          </button>
           <div className="tone-zoom" aria-label="Vertical zoom">
             <button type="button" onPointerDown={zoomDown} onPointerMove={zoomMove} onPointerUp={zoomUp} onPointerCancel={zoomUp} title="Drag up/down to zoom the level axis">+</button>
             <button type="button" onPointerDown={zoomDown} onPointerMove={zoomMove} onPointerUp={zoomUp} onPointerCancel={zoomUp} title="Drag down/up to zoom the level axis">−</button>
@@ -350,7 +387,7 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
         </button>
       )}
       {ePoint && (
-        <div className="tone-point-edit" style={{ left: `${(x(ePoint.t) / W) * 100}%`, top: `${(y(ePoint.level) / H) * 100}%` }} onPointerDown={(e) => e.stopPropagation()}>
+        <div ref={editRef} className="tone-point-edit" style={editPos ? { left: editPos.left, top: editPos.top } : { visibility: "hidden" }} onPointerDown={(e) => e.stopPropagation()}>
           <label>
             t
             <input type="number" step="0.01" min={0} max={1} value={ePoint.t.toFixed(2)} onChange={(e) => {
@@ -362,8 +399,12 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
             level
             <input type="number" step="0.1" value={ePoint.level.toFixed(1)} onChange={(e) => movePoint(edit!, ePoint.t, Number(e.target.value))} />
           </label>
-          <button type="button" className="tone-point-delete" onClick={() => deletePoint(edit!)} disabled={points.length <= 2} title={points.length <= 2 ? "At least two sample points are required" : "Delete this sample point"}>Delete</button>
-          <button type="button" onClick={() => setEdit(null)} title="Close">×</button>
+          <button type="button" className="tone-point-delete" onClick={() => deletePoint(edit!)} disabled={points.length <= 2} title={points.length <= 2 ? "At least two sample points are required" : "Delete this sample point"} aria-label="Delete sample point">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+            </svg>
+          </button>
+          <button type="button" className="tone-point-close" onClick={() => setEdit(null)} title="Close" aria-label="Close point editor">×</button>
         </div>
       )}
     </div>

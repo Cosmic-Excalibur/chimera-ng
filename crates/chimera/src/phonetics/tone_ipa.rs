@@ -87,8 +87,6 @@ pub struct ToneOptions {
     pub neutral_speed: f64,
     /// smooth vowel-to-vowel transitions (see `PlanOptions::vowel_transitions`)
     pub vowel_transitions: Option<bool>,
-    /// 清音浊流: breathy voiced release on voiceless obstruents
-    pub breathy_flow: Option<bool>,
     /// user-defined tone names → levels (in equal time steps); written `[name]` after a syllable
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub custom_tones: BTreeMap<String, Vec<f64>>,
@@ -96,7 +94,7 @@ pub struct ToneOptions {
 
 impl Default for ToneOptions {
     fn default() -> Self {
-        ToneOptions { body: BodyMix::MALE, t0: 0.0, f0: None, rate: 1.0, syllable_dur: DEFAULT_SYLLABLE, tone_step: DEFAULT_TONE_STEP, min_voiced: 0.02, neutral_speed: DEFAULT_NEUTRAL_SPEED, vowel_transitions: None, breathy_flow: None, custom_tones: BTreeMap::new() }
+        ToneOptions { body: BodyMix::MALE, t0: 0.0, f0: None, rate: 1.0, syllable_dur: DEFAULT_SYLLABLE, tone_step: DEFAULT_TONE_STEP, min_voiced: 0.02, neutral_speed: DEFAULT_NEUTRAL_SPEED, vowel_transitions: None, custom_tones: BTreeMap::new() }
     }
 }
 
@@ -901,7 +899,6 @@ pub fn plan_tone_speech(text: &str, o: &ToneOptions) -> TonePlan {
                 final_coda_hold: Some(coda_hold),
                 final_phrase: pi + 1 == n_phrases,
                 vowel_transitions: o.vowel_transitions,
-                breathy_flow: o.breathy_flow,
                 ..Default::default()
             },
         );

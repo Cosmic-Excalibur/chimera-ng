@@ -32,13 +32,6 @@ export function SettingsRight() {
         content: <Toggle label="On" checked={settings.vowelTransitions} onChange={(v) => settings.setVowelTransitions(v)} />,
       },
       {
-        id: "breathy-flow",
-        title: "清音浊流",
-        desc: "Voiceless stops and affricates release with a breathy voiced airflow (breathy voiced release).",
-        keywords: "清音浊流 breathy voiced release voiceless airflow wu",
-        content: <Toggle label="On" checked={settings.breathyFlow} onChange={(v) => settings.setBreathyFlow(v)} />,
-      },
-      {
         id: "hanzi-reference",
         title: "汉字参照",
         desc: "Show Chinese characters above the IPA at the mouth and under each syllable in the gestural score.",
