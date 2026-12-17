@@ -82,7 +82,7 @@ describe("historical/dialect IPA and X-SAMPA", () => {
   test("legacy spellings canonicalise to supported IPA for the engine", () => {
     expect(canonicalIpa("ȶȡȴȵ")).toBe("cɟʎȵ");
     expect(canonicalIpa("ᴀᴇᴏ")).toBe("aeo");
-    expect(canonicalIpa("ʮʯ")).toBe("yu");
+    expect(canonicalIpa("ʮʯ")).toBe("ɿʷʅʷ");
     expect(canonicalIpa("ɿ̩ ʅ̩ z̩ ʐ̩")).toBe("ɿ ʅ ɿ ʅ");
     expect(canonicalIpa("ɿ̥ ʅ̥")).toBe("ɿ ʅ");
     expect(canonicalIpa("ɚ")).toBe("ɚ");
