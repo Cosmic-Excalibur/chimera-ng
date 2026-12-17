@@ -2148,7 +2148,7 @@ input[type="range"]::-moz-range-thumb {
   flex: 1;
   min-width: 0;
   height: 100%;
-  min-height: 64px;
+  min-height: 96px;
   resize: none;
   padding: 6px 10px;
   font-size: 14px;

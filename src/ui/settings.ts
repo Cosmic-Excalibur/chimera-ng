@@ -34,6 +34,13 @@ export function defaultTonePoints(): TonePoint[] {
   return [{ t: 0, level: 3 }, { t: 0.5, level: 3 }, { t: 1, level: 3 }];
 }
 
+/** The name of a copy: `name_2`, or `name_(n+1)` when the name already ends in `_n`. */
+export function duplicateToneName(name: string): string {
+  const trimmed = name.trim();
+  const suffix = /^(.*)_(\d+)$/.exec(trimmed);
+  return suffix ? `${suffix[1]}_${Number(suffix[2]) + 1}` : `${trimmed}_2`;
+}
+
 /** Old curve-mode tones (Catmull-Rom through the samples) keep their shape as Bezier handles. */
 function legacyBezierControls(points: TonePoint[]): ToneControls[] {
   const pts = sortedPoints(points);
@@ -110,6 +117,7 @@ interface SettingsState {
   setHanziReference: (v: boolean) => void;
   addTone: () => void;
   editTone: (id: string, patch: Partial<CustomTone>) => void;
+  duplicateTone: (id: string) => void;
   removeTone: (id: string) => void;
 }
 
@@ -149,6 +157,19 @@ export const useSettings = create<SettingsState>((set, get) => ({
     set({ customTones: [...get().customTones, { id: newId(), name: "新声调", mode: "levels", levels: "33", points, controls: normalizedControls(points) }] });
   },
   editTone: (id, patch) => set({ customTones: get().customTones.map((t) => (t.id === id ? { ...t, ...patch } : t)) }),
+  duplicateTone: (id) =>
+    set((state) => {
+      const original = state.customTones.find((t) => t.id === id);
+      if (!original) return {};
+      const copy: CustomTone = {
+        ...original,
+        id: newId(),
+        name: duplicateToneName(original.name),
+        points: original.points.map((p) => ({ ...p })),
+        controls: original.controls?.map((c) => ({ c1: { ...c.c1 }, c2: { ...c.c2 } })),
+      };
+      return { customTones: [...state.customTones, copy] };
+    }),
   removeTone: (id) => set({ customTones: get().customTones.filter((t) => t.id !== id) }),
 }));
 useSettings.subscribe((s) => {

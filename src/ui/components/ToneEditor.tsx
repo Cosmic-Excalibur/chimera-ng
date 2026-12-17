@@ -415,13 +415,13 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
 }
 
 function ToneCard(props: { tone: CustomTone; duplicate: boolean }) {
-  const { editTone, removeTone } = useSettings();
+  const { editTone, duplicateTone, removeTone } = useSettings();
   const { tone } = props;
   const start = useStore((s) => s.start);
   const body = useStore((s) => s.body);
   const f0 = useStore((s) => s.source.f0);
   const rate = useSpeech((s) => s.rate);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const nameInvalid = !tone.name.trim() || /[\[\]]/.test(tone.name) || props.duplicate;
   const detailsId = `tone-details-${tone.id}`;
   const audition = async () => {
@@ -434,13 +434,35 @@ function ToneCard(props: { tone: CustomTone; duplicate: boolean }) {
       <div className="tone-card-head">
         <label>
           Name
-          <input type="text" value={tone.name} onChange={(e) => editTone(tone.id, { name: e.target.value })} placeholder="例如 高平 / high" aria-invalid={nameInvalid} />
+          <input
+            type="text"
+            value={tone.name}
+            onChange={(e) => editTone(tone.id, { name: e.target.value })}
+            onBlur={() => {
+              const name = tone.name.trim();
+              if (name !== tone.name) editTone(tone.id, { name });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                e.currentTarget.blur();
+              }
+            }}
+            placeholder="例如 高平 / high"
+            aria-invalid={nameInvalid}
+          />
         </label>
         <div className="tone-card-actions">
           <button type="button" className="tone-icon tone-audition" onClick={() => void audition()} title="Preview [ɑ] with this tone" aria-label="Preview [ɑ] with this tone">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
               <path d="M4 9v6h4l5 4V5L8 9H4z" />
               <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
+            </svg>
+          </button>
+          <button type="button" className="tone-icon tone-copy" onClick={() => duplicateTone(tone.id)} title="Duplicate this tone" aria-label="Duplicate this tone">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+              <rect x="9" y="9" width="11" height="11" rx="1.5" />
+              <path d="M15 9V5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15H9" />
             </svg>
           </button>
           <button type="button" className="tone-icon tone-toggle" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded} aria-controls={detailsId} title={expanded ? "Hide tone details" : "Show tone details"} aria-label={expanded ? "Hide tone details" : "Show tone details"}>

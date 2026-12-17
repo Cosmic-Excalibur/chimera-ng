@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { skippedLines } from "../skipped.ts";
 import { useStore } from "../store.ts";
 import { useSing } from "../singing.ts";
-import { speakText, stopSpeaking, onPlan, currentPlan, spokenWordNow, speakingNow, useSpeech, checkTone } from "../speech.ts";
+import { speakText, stopSpeaking, currentPlan, spokenWordNow, speakingNow, useSpeech, checkTone } from "../speech.ts";
 import { mouthWords } from "../mouthWords.ts";
 import type { Lang } from "../../wasm/engine.ts";
 import { Slider } from "./Controls.tsx";
@@ -192,14 +192,15 @@ export function SpeakRight() {
   };
   const setRate = (v: number) => edit({ rate: v });
   const [busy, setBusy] = useState(false);
-  const [trans, setTrans] = useState(currentPlan()?.transcription ?? "");
+  // The transcription line is hidden for now; it is for a future Hanzi-input mode.
+  // const [trans, setTrans] = useState(currentPlan()?.transcription ?? "");
   const speaking = useSpeaking();
   const [recording, setRecording] = useState(false);
   const [clip, setClip] = useState<{ file: File; url: string } | null>(null);
   const recorder = useRef<AudioClip | null>(null);
   /** the speech has actually started since the clip was opened: now its end may close the clip */
   const armed = useRef(false);
-  useEffect(() => onPlan((p) => setTrans(p?.transcription ?? "")), []);
+  // useEffect(() => onPlan((p) => setTrans(p?.transcription ?? "")), []);
   const ipaText = useMemo(() => (xsampa ? xsampaChineseToIpa(text) : text), [xsampa, text]);
   // historical/dialect letters are accepted but planned as their closest supported IPA
   const engineText = useMemo(() => canonicalIpa(ipaText), [ipaText]);
@@ -207,7 +208,7 @@ export function SpeakRight() {
   const skipped = useMemo(() => (ipa || xsampa ? skippedLines(engineText) : []), [ipa, xsampa, engineText]);
   // in the Chinese mode: tone/group/IPA warnings and the effective local values, as the text changes
   const tone = useMemo(() => (chinese ? checkTone(engineText, { body, f0, rate }) : null), [chinese, engineText, body, f0, rate]);
-  const shownTrans = chinese && tone ? tone.transcription : trans;
+  // const shownTrans = chinese && tone ? tone.transcription : trans;
 
   const finishClip = useCallback(async () => {
     const c = recorder.current;
@@ -341,7 +342,7 @@ export function SpeakRight() {
                 e.preventDefault();
                 press();
               }}
-              rows={2}
+              rows={3}
               className={xsampa ? "xsampa" : undefined}
               spellCheck={!ipa && !chinese && !xsampa}
               lang={ipa || chinese || xsampa ? undefined : lang}
@@ -350,7 +351,7 @@ export function SpeakRight() {
             />
             <SayResizeGrip />
           </div>
-          {hanziReference && (
+          {hanziReference && chinese && (
             <div className="say-row say-hanzi">
               <input
                 type="text"
@@ -363,9 +364,11 @@ export function SpeakRight() {
           )}
           <div className="say-row">
             <div className="say-read">
+              {/* Hidden for now; reserved for the future Hanzi-input transcription.
               <p className="transcription" aria-live="polite">
                 {shownTrans ? `/${shownTrans}/` : ""}
               </p>
+              */}
               <div className="say-skipped" aria-live="polite">
                 {chinese && tone
                   ? tone.warnings.map((w, i) => (

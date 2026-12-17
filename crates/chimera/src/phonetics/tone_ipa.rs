@@ -681,6 +681,11 @@ fn build_phrase(raw: RawPhrase, o: &ToneOptions, warnings: &mut Vec<ToneWarning>
         }
         let slot = if o.syllable_dur.is_finite() && o.syllable_dur > 0.0 { o.syllable_dur / speed } else { DEFAULT_SYLLABLE };
         allocate(&mut segments, slot, o.body);
+        // Each Chinese syllable is a separate syllable for vowel transitions: do not crossfade
+        // its final vowel into the next syllable's initial vowel.
+        if let Some(last) = segments.last_mut() {
+            last.word_end = Some(true);
+        }
         syllables.push(SyllablePlan {
             text: fs.text,
             segments,

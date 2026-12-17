@@ -334,6 +334,8 @@ pub struct TimedSegment<'a> {
     pub breathy: Option<bool>,
     pub glide: Option<f64>,
     pub unreleased: Option<bool>,
+    /// a word/syllable boundary follows this segment; vowel-to-vowel smoothing stops here
+    pub word_end: bool,
     /// X-SAMPA/IPA modifiers (see `Segment::marks`)
     pub marks: Option<&'a [String]>,
 }
@@ -366,6 +368,8 @@ struct Seg<'a> {
     glide: Option<f64>,
     /// a stop or affricate held closed: no audible release (see `Segment::unreleased`)
     unreleased: Option<bool>,
+    /// a word/syllable boundary follows this segment (see `Segment::word_end`)
+    word_end: bool,
     /// X-SAMPA/IPA modifiers (see `Segment::marks`)
     marks: Option<&'a [String]>,
 }
@@ -611,6 +615,7 @@ pub fn plan_utterance(input: &[Segment], o: &PlanOptions) -> Plan {
             breathy: s.breathy,
             glide: s.glide,
             unreleased: s.unreleased,
+            word_end: s.word_end == Some(true),
             marks: s.marks.as_deref(),
         }
     });
@@ -641,10 +646,10 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
             };
             for (i, p) in parts.iter().enumerate() {
                 let dur = base * shares.get(i).copied().unwrap_or(1.0);
-                segs.push(Seg { ipa: p, dur, stress: s.stress, f0: s.f0, def: None, vowel: None, glide_from: i > 0, aspirated: None, vot: None, short_ramp: None, nasalized: s.nasalized, palatalized: None, labialized: s.labialized, breathy: s.breathy, glide: None, unreleased: None, marks: s.marks });
+                segs.push(Seg { ipa: p, dur, stress: s.stress, f0: s.f0, def: None, vowel: None, glide_from: i > 0, aspirated: None, vot: None, short_ramp: None, nasalized: s.nasalized, palatalized: None, labialized: s.labialized, breathy: s.breathy, glide: None, unreleased: None, word_end: s.word_end && i + 1 == parts.len(), marks: s.marks });
             }
         } else {
-            segs.push(Seg { ipa: s.ipa, dur: s.dur, stress: s.stress, f0: s.f0, def: None, vowel: None, glide_from: false, aspirated: s.aspirated, vot: s.vot, short_ramp: s.short_ramp, nasalized: s.nasalized, palatalized: s.palatalized, labialized: s.labialized, breathy: s.breathy, glide: s.glide, unreleased: s.unreleased, marks: s.marks });
+            segs.push(Seg { ipa: s.ipa, dur: s.dur, stress: s.stress, f0: s.f0, def: None, vowel: None, glide_from: false, aspirated: s.aspirated, vot: s.vot, short_ramp: s.short_ramp, nasalized: s.nasalized, palatalized: s.palatalized, labialized: s.labialized, breathy: s.breathy, glide: s.glide, unreleased: s.unreleased, word_end: s.word_end, marks: s.marks });
         }
     }
     for s in segs.iter_mut() {
@@ -725,7 +730,10 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
     while vi < v_idx.len() {
         let first = v_idx[vi];
         let mut last_vi = vi;
-        while last_vi + 1 < v_idx.len() && v_idx[last_vi + 1] == v_idx[last_vi] + 1 {
+        while last_vi + 1 < v_idx.len()
+            && v_idx[last_vi + 1] == v_idx[last_vi] + 1
+            && !segs[v_idx[last_vi]].word_end
+        {
             last_vi += 1;
         }
         let prev = if vi > 0 { times[v_idx[vi - 1]].t1 } else { times[first].t0 - 0.08 };
@@ -740,7 +748,7 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
                     (
                         times[i].t0,
                         centers[0],
-                        js_max(0.03, 0.75 * (times[i].t0 - prev)) + 0.01,
+                        if i > 0 && segs[i - 1].vowel.is_some() && segs[i - 1].word_end { 0.005 } else { js_max(0.03, 0.75 * (times[i].t0 - prev)) + 0.01 },
                         centers[1] - centers[0],
                     )
                 } else if j + 1 == n {
@@ -748,7 +756,7 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
                         centers[j],
                         times[i].t1,
                         centers[j] - centers[j - 1],
-                        js_max(0.03, 0.4 * (next - times[i].t1)) + 0.01,
+                        if i + 1 < segs.len() && segs[i + 1].vowel.is_some() && segs[i].word_end { 0.005 } else { js_max(0.03, 0.4 * (next - times[i].t1)) + 0.01 },
                     )
                 } else {
                     (
@@ -768,8 +776,10 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
         let _ = center;
         let prev = if vi > 0 { times[v_idx[vi - 1]].t1 } else { times[i].t0 - 0.08 };
         let next = if vi + 1 < v_idx.len() { times[v_idx[vi + 1]].t0 } else { times[i].t1 + 0.08 };
-        let mut r_in = if smooth_vowels { js_max(0.03, 0.75 * (times[i].t0 - prev)) + 0.01 } else { 0.005 };
-        let mut r_out = if smooth_vowels { js_max(0.03, 0.4 * (next - times[i].t1)) + 0.01 } else { 0.005 };
+        let at_syllable_start = smooth_runs && i > 0 && segs[i - 1].vowel.is_some() && segs[i - 1].word_end;
+        let at_syllable_end = smooth_runs && i + 1 < segs.len() && segs[i + 1].vowel.is_some() && segs[i].word_end;
+        let mut r_in = if smooth_vowels && !at_syllable_start { js_max(0.03, 0.75 * (times[i].t0 - prev)) + 0.01 } else { 0.005 };
+        let mut r_out = if smooth_vowels && !at_syllable_end { js_max(0.03, 0.4 * (next - times[i].t1)) + 0.01 } else { 0.005 };
         // a glide off the vowel right before it (`Segment::glide`): it comes in over its given time
         // and that vowel lets go over the glide's own length, so the tongue is on its way from the
         // start of the one ramp to the end of the other and holds neither target in between
