@@ -112,6 +112,8 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
   };
   const onDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (e.button !== 0) return;
+    // dragging a handle must not start a text selection or a native image/SVG drag
+    e.preventDefault();
     const p = svgPoint(e);
     const i = hitPoint(p.x, p.y);
     if (i >= 0) {
@@ -221,7 +223,7 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
   };
 
   return (
-    <div className="tone-graph">
+    <div className="tone-graph" onDragStart={(e) => e.preventDefault()}>
       <div className="tone-graph-tools">
         <span className="tone-hint">Drag the small handles to shape a gap; right-click a curve to reset it.</span>
         <div className="tone-zoom" aria-label="Vertical zoom">

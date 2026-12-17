@@ -58,6 +58,11 @@ pub static VOWELS: &[VowelRef] = &[
     vref("ɐ", "near-open central", [640.0, 1350.0, 2500.0], None, None, false, 0.8, 0.5),
     vref("ɝ", "heard", [474.0, 1379.0, 1710.0], Some([523.0, 1588.0, 1929.0]), Some([586.0, 1719.0, 2143.0]), true, 0.45, 0.5),
     vref("y", "Fr. tu", [300.0, 1800.0, 2150.0], None, None, true, 0.0, 0.0),
+    // The rounded apical vowels: ɿ/ʅ with the lips rounded and protruded instead of spread. They are
+    // not [y]/[u] (the tongue tip keeps the dental/retroflex constriction); calibration pins the
+    // tip to s/ʂ and the lips to y/u, and fits the body to these central-high references.
+    vref("ʮ", "Mandarin rounded apical dental", [360.0, 1250.0, 2550.0], None, None, true, 0.0, 0.45),
+    vref("ʯ", "Mandarin rounded apical retroflex", [400.0, 1350.0, 2000.0], None, None, true, 0.05, 0.55),
     vref("ø", "Fr. peu", [390.0, 1550.0, 2250.0], None, None, true, 0.3, 0.1),
     vref("œ", "Fr. peur", [520.0, 1450.0, 2350.0], None, None, true, 0.55, 0.15),
     vref("ɨ", "close central", [330.0, 1600.0, 2400.0], None, None, false, 0.0, 0.5),

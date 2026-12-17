@@ -6,7 +6,7 @@ use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
-const VOWEL_CHARS: &str = "iyɨʉɯuɪʏʊeøɘɵɤoəɛœɜɞʌɔæɐaɶɑɒɝɚɿʅ";
+const VOWEL_CHARS: &str = "iyɨʉɯuɪʏʊeøɘɵɤoəɛœɜɞʌɔæɐaɶɑɒɝɚɿʅʮʯ";
 const MULTI: [&str; 62] = ["tʃ", "dʒ", "ts", "dz", "pf", "tɕ", "dʑ", "tʂ", "dʐ", "aɪ", "aʊ", "ɔɪ", "eɪ", "oʊ", "t̪s̪", "d̪z̪", "pɸ", "bβ", "b̪v", "t̪θ", "d̪ð", "tɻ̝̊", "dɻ̝", "cç", "ɟʝ", "kx", "gɣ", "qχ", "ɢʁ", "ʡħ", "ʡʕ", "ʔh", "tɬ", "dɮ", "ʈꞎ", "ɖ𝼅", "c𝼆", "ɟʎ̝", "k𝼄", "gʟ̝", "pʙ̥", "bʙ", "tr̥", "dr", "ʈɽ̊", "ɖɽ", "ʡʜ", "ʡʢ", "ps", "bz", "pʃ", "bʒ", "ks", "gz", "kʃ", "gʒ", "bv", "t̪ʙ̥", "d̪ʙ", "t̪r̥", "d̪r", "kʟ̝̊"];
 const ALIASES: [(&str, &str); 11] = [("t̠ʃ", "tʃ"), ("d̠ʒ", "dʒ"), ("t̠ɕ", "tɕ"), ("d̠ʑ", "dʑ"), ("p̪f", "pf"), ("ʈʂ", "tʂ"), ("ɖʐ", "dʐ"), ("ɡ", "g"), ("ʧ", "tʃ"), ("ʤ", "dʒ"), ("ɐ̯", "ɐ")];
 
@@ -409,6 +409,20 @@ fn tokenize(input: &str, gaps: &mut Gaps) -> Vec<Segment> {
             {
                 composed = Some(key);
                 used_mark = Some(mark);
+                i += 1;
+                continue;
+            }
+            if mark == SYLLABIC {
+                if !new_marks.iter().any(|m| m == "syllabic") {
+                    new_marks.push("syllabic".to_string());
+                }
+                i += 1;
+                continue;
+            }
+            if mark == NONSYLLABIC {
+                if !new_marks.iter().any(|m| m == "non_syllabic") {
+                    new_marks.push("non_syllabic".to_string());
+                }
                 i += 1;
                 continue;
             }

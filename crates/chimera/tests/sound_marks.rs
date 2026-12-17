@@ -248,10 +248,10 @@ fn a_breathy_release_parts_the_folds_across_the_release_and_into_the_vowel() {
     // nothing else about the plan changes
     let rest = |p: &Plan| serde_json::to_string(&p.gestures.iter().filter(|g| g.label.as_ref().is_none_or(|l| l.as_str() != "breathy")).collect::<Vec<_>>()).unwrap();
     assert_eq!(rest(&modal), rest(&soft));
-    // a flag on a sound the mark does not apply to does nothing
+    // the mark is no longer limited to stops: it gives a breathy hold to fricatives and sonorants too
     for c in ["s", "m", "ɦ", "l"] {
         let p = plan(&[Segment { breathy: Some(true), ..Segment::new(c) }, Segment::new("a")]);
-        assert!(labelled(&p.gestures, "breathy").is_empty(), "{c}");
+        assert_eq!(labelled(&p.gestures, "breathy").len(), 1, "{c}");
     }
 }
 

@@ -108,6 +108,7 @@ const VOWEL_EXTRA: { desc: string; ipa: string }[] = [
   { desc: "apical dental", ipa: "ɿ" },
   { desc: "apical retroflex", ipa: "ʅ" },
   { desc: "rounded apical dental", ipa: "ʮ" },
+  { desc: "rounded apical retroflex", ipa: "ʯ" },
   { desc: "rhotic (heard)", ipa: "ɝ" },
   { desc: "rhotic (sofa)", ipa: "ɚ" },
   { desc: "Mandarin back u (retracted)", ipa: "u̠" },
@@ -118,9 +119,10 @@ const VOWEL_EXTRA: { desc: string; ipa: string }[] = [
 ];
 /** The IPA vowels the engine models; used to give Learn's vowel clicks one duration. */
 const VOWEL_SET = new Set(VOWELS.map((v) => v.ipa));
-const CONSONANT_MARKS = ["ʰ", "ʲ", "ʷ", "ˠ", "ˤ", "̃", "ʱ", "̥", "̬", "̪", "̺", "̻", "̼", "̟", "̠", "̝", "̞", "̤", "̰", "ˀ", "ʼ", "ː", "ˑ", "̚", "̩", "̯"];
-/** Length marks are deliberately absent: Learn's vowel clicks all have the same duration. */
-const VOWEL_MARKS = ["̃", "̤", "̰", "̥", "̬", "̟", "̠", "̝", "̞", "̘", "̙", "̹", "̜", "̈", "̽", "˞", "̩", "̯", "ᶻ"];
+const CONSONANT_MARKS = ["ʰ", "ʲ", "ʷ", "ˠ", "ˤ", "̃", "ʱ", "̥", "̬", "̪", "̺", "̻", "̼", "̟", "̠", "̝", "̞", "̤", "̰", "ˀ", "ʼ", "ː", "ˑ", "̚", "̩"];
+/** Length, syllabic and voiced marks are deliberately absent: Learn's vowel clicks all have the
+ *  same duration and are already voiced/syllabic. Non-syllabic (̯) remains: it makes a glide. */
+const VOWEL_MARKS = ["̃", "̤", "̰", "̥", "̟", "̠", "̝", "̞", "̘", "̙", "̹", "̜", "̈", "̽", "˞", "̯", "ᶻ"];
 /** Combining marks need a base to be visible; modifier letters (ʰ ʲ …) stand on their own. */
 function markDisplay(m: string): string {
   const cp = m.codePointAt(0) ?? 0;

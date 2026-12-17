@@ -66,16 +66,16 @@ struct Apical {
 const APICAL_OPENING: f64 = 0.11;
 
 /// The apical vowel `ipa`'s tip, curl and lips for a body: the tip is the place of the sibilant
-/// before it (s for ɿ, ʂ for ʅ), from the inventory with its calibrated TtY, and the lips are
-/// those of the body's [i] (its already-calibrated entry).
-fn apical(ipa: &str, bname: &str, i_lips: Option<[f64; 3]>) -> Option<Apical> {
+/// before it (s for ɿ/ʮ, ʂ for ʅ/ʯ), from the inventory with its calibrated TtY. The caller
+/// passes the lips: [i]'s for unrounded ɿ/ʅ, [y]'s for rounded ʮ, [u]'s for rounded ʯ.
+fn apical(ipa: &str, bname: &str, lips: Option<[f64; 3]>) -> Option<Apical> {
     let consonant = match ipa {
-        "ɿ" => "s",
-        "ʅ" => "ʂ",
+        "ɿ" | "ʮ" => "s",
+        "ʅ" | "ʯ" => "ʂ",
         _ => return None,
     };
     let c = chimera::phonetics::inventory::phoneme(consonant, bname.into())?.targets;
-    let [lip_ap, lip_prot, lip_width] = i_lips?;
+    let [lip_ap, lip_prot, lip_width] = lips?;
     Some(Apical { lip_ap, lip_prot, lip_width, tt_x: c.get(ArticKey::TtX)?, tt_y: c.get(ArticKey::TtY)? - APICAL_OPENING, curl: c.get(ArticKey::TtCurl).unwrap_or(0.0) })
 }
 
@@ -189,14 +189,20 @@ pub fn vowels(a: &[String]) -> Result<(), String> {
             },
             _ => Vec::new(),
         };
-        // [i]'s lips (aperture, protrusion, width) once calibrated, for the apical vowels
+        // The apical vowels keep the lips of [i] (ɿ, ʅ), [y] (ʮ) or [u] (ʯ) once calibrated.
         let mut i_lips: Option<[f64; 3]> = None;
+        let mut y_lips: Option<[f64; 3]> = None;
+        let mut u_lips: Option<[f64; 3]> = None;
         for vw in VOWELS {
             if missing_only && table.iter().any(|(k, _)| k == vw.ipa) {
                 // an [i] kept from the file still gives the apical vowels its lips: without them
                 // a missing ɿ or ʅ was fitted unpinned, with no word of it
                 if vw.ipa == "i" {
                     i_lips = solved_posture(&table, "i").map(|p| [p[3], p[4], p[5]]);
+                } else if vw.ipa == "y" {
+                    y_lips = solved_posture(&table, "y").map(|p| [p[3], p[4], p[5]]);
+                } else if vw.ipa == "u" {
+                    u_lips = solved_posture(&table, "u").map(|p| [p[3], p[4], p[5]]);
                 }
                 continue;
             }
@@ -237,7 +243,12 @@ pub fn vowels(a: &[String]) -> Result<(), String> {
                 x0 = start;
             }
             let jaw_prior = 0.2 + 1.5 * vw.height;
-            let pinned = apical(vw.ipa, bname, i_lips);
+            let lips = match vw.ipa {
+                "ʮ" => y_lips,
+                "ʯ" => u_lips,
+                _ => i_lips,
+            };
+            let pinned = apical(vw.ipa, bname, lips);
             // the apical vowels' tongue body and jaw are held a little nearer the vowel-space guess
             // (a close vowel, the tongue hardly leaving the consonant): with the tip and lips
             // pinned the fit otherwise spent the jaw (1.4) and the body on the formants. 0.05 held
@@ -318,6 +329,10 @@ pub fn vowels(a: &[String]) -> Result<(), String> {
             let a = to_artic(&best.x, pinned.as_ref());
             if vw.ipa == "i" {
                 i_lips = Some([a.lip_ap, a.lip_prot, a.lip_width]);
+            } else if vw.ipa == "y" {
+                y_lips = Some([a.lip_ap, a.lip_prot, a.lip_width]);
+            } else if vw.ipa == "u" {
+                u_lips = Some([a.lip_ap, a.lip_prot, a.lip_width]);
             }
             let (f, _) = formants(&mut air, &freqs, &a);
             let err: Vec<f64> = (0..3)

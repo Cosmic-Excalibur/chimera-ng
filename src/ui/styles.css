@@ -3648,6 +3648,14 @@ html.in-browser .resize-grip {
 .tone-graph {
   position: relative;
   margin-top: 12px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tone-graph svg,
+.tone-graph svg * {
+  -webkit-user-drag: none;
+  user-drag: none;
 }
 
 .tone-graph-tools {

@@ -536,6 +536,12 @@ impl HumanVoice {
             let vb = b[ControlKey::VIBRATO.index()];
             gp.vibrato_depth = if vb.weight > 0.0 { (self.source.vibrato_depth * 0.05 + vb.value * vb.weight) / (0.05 + vb.weight) } else { self.source.vibrato_depth };
             let pf = b[ControlKey::F0.index()];
+            let fr = b[ControlKey::FRY.index()];
+            gp.fry = if fr.weight > 0.0 {
+                (self.source.fry * 0.02 + fr.value * fr.weight) / (0.02 + fr.weight)
+            } else {
+                self.source.fry
+            };
             if pf.weight > 0.0 {
                 f0_target = (self.source.f0 * 0.02 + pf.value * pf.weight) / (0.02 + pf.weight);
                 self.score_f0 = Some(f0_target);
@@ -549,6 +555,7 @@ impl HumanVoice {
             self.artic.step(dt, None, 1.0);
             self.glottis.params.abduction = self.base_abduction;
             self.glottis.params.closure = self.base_closure;
+            self.glottis.params.fry = self.source.fry;
             self.score_f0 = None;
         }
         self.clock += dt;

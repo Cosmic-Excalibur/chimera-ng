@@ -674,6 +674,18 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
             s.def = def;
         }
     }
+    for s in segs.iter_mut() {
+        if let Some(marks) = s.marks {
+            // A syllabic consonant is the syllable's nucleus (hold it like a vowel); a non-syllabic
+            // vowel is a glide (short and weak). These are timing diacritics, not target changes.
+            if s.vowel.is_none() && marks.iter().any(|m| m == "syllabic") {
+                s.dur *= 1.8;
+            }
+            if s.vowel.is_some() && marks.iter().any(|m| m == "non_syllabic") {
+                s.dur *= 0.45;
+            }
+        }
+    }
     for i in 0..segs.len() {
         // (a pause: the utterance's start, or an explicit one, the `_` of IPA's `|` or a comma)
         let after_pause_or_obstruent = i == 0 || segs[i - 1].ipa == "_" || segs[i - 1].def.is_some_and(|d| matches!(d.manner, Manner::Stop | Manner::Affricate | Manner::Fricative));
@@ -787,6 +799,28 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
             if s.breathy == Some(true) {
                 // breathy: the folds part-open, as for /ɦ/
                 gestures.push(Gesture::new(t0, end, 0.03, 0.03, 5.0, one(ControlKey::ABDUCTION, BREATHY_ABDUCTION)).label("breathy"));
+            }
+            if s.marks.is_some_and(|m| m.iter().any(|x| x == "creaky")) {
+                // creaky voice: the vocal-fry source, not a glottal stop
+                gestures.push(Gesture::new(t0, end, 0.03, 0.03, 5.0, one(ControlKey::FRY, 0.75)).label("creaky"));
+            }
+            if s.marks.is_some_and(|m| m.iter().any(|x| x == "devoiced")) && !s.marks.is_some_and(|m| m.iter().any(|x| x == "voiced")) {
+                // devoiced vowel: the folds part for the whole vowel
+                gestures.push(Gesture::new(t0, end, 0.02, 0.03, 6.0, one(ControlKey::ABDUCTION, 0.33)).label("devoiced"));
+            }
+        }
+        if s.vowel.is_none() {
+            // consonant marks that change a second gesture, not the constriction itself
+            if s.nasalized == Some(true) && !s.def.is_some_and(|d| d.nasal == Some(true)) {
+                gestures.push(Gesture::new(t0, t1, NASAL_VOWEL_RAMP, NASAL_VOWEL_RAMP, 4.0, one(ArticKey::Velum, NASAL_VOWEL_PORT)).label("velum"));
+            }
+            let is_stop_like = s.def.is_some_and(|d| matches!(d.manner, Manner::Stop | Manner::Affricate));
+            if s.breathy == Some(true) && !is_stop_like {
+                gestures.push(Gesture::new(t0, t1, 0.03, 0.03, 5.0, one(ControlKey::ABDUCTION, BREATHY_ABDUCTION)).label("breathy"));
+            }
+            if s.aspirated == Some(true) && !is_stop_like {
+                // aspiration on a fricative/sonorant: open the glottis through the hold
+                gestures.push(Gesture::new(t0, t1, 0.02, 0.03, 6.0, one(ControlKey::ABDUCTION, 0.36)).label("aspiration"));
             }
         }
         let Some(def) = s.def.as_ref() else { continue };

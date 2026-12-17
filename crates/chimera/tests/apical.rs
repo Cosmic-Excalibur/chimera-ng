@@ -5,6 +5,7 @@
 //! and listening diagnoses of the renders (language models) heard 只 as zhu, zhe or zhi.
 use chimera::anatomy::human::{ArticKey, BODY_CHILD, BODY_FEMALE, BODY_MALE, HumanBody};
 use chimera::phonetics::inventory::phoneme;
+use chimera::phonetics::ipa::tokenize_ipa;
 use chimera::phonetics::mandarin::pinyin_syllable;
 use chimera::phonetics::planner::vowel_table;
 use chimera::phonetics::sing::{SongOptions, SungNote, plan_song};
@@ -102,6 +103,27 @@ fn they_sing_steady_and_periodic_on_every_body_and_at_a_low_sample_rate() {
                 let p = periodicity(&out, fs, a, b);
                 assert!(p > 0.8, "{name} {py} at {fs}: periodicity {p:.2}");
             }
+        }
+    }
+}
+
+#[test]
+fn rounded_apical_vowels_keep_the_tip_and_round_the_lips() {
+    let segs = tokenize_ipa("ʮʯ");
+    assert_eq!(segs.iter().map(|s| s.ipa.as_str()).collect::<Vec<_>>(), ["ʮ", "ʯ"]);
+    let t = vowel_table();
+    for (name, _) in BODIES {
+        for (v, cons, curled, lips_of) in [("ʮ", "s", false, "y"), ("ʯ", "ʂ", true, "u")] {
+            let a = &t[name][v].artic;
+            let c = phoneme(cons, name.into()).unwrap().targets;
+            let lips = &t[name][lips_of].artic;
+            let g = |p: &chimera::anatomy::human::ArticPatch, k| p.get(k).unwrap();
+            assert!((g(a, ArticKey::TtX) - g(&c, ArticKey::TtX)).abs() < 0.01, "{name} {v}: tip x");
+            assert!((g(&c, ArticKey::TtY) - g(a, ArticKey::TtY) - 0.11).abs() < 0.01, "{name} {v}: tip y");
+            assert_eq!(g(a, ArticKey::TtCurl) > 0.8, curled, "{name} {v}: curl");
+            assert!(g(a, ArticKey::LipProt) > 0.5, "{name} {v}: not rounded");
+            assert!(g(a, ArticKey::LipWidth) <= g(lips, ArticKey::LipWidth) + 0.05, "{name} {v}: lips not narrowed");
+            assert!((g(a, ArticKey::LipProt) - g(lips, ArticKey::LipProt)).abs() < 0.05, "{name} {v}: lips not from {lips_of}");
         }
     }
 }

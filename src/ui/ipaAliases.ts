@@ -12,11 +12,6 @@ const ALIASES: ReadonlyArray<readonly [string, string]> = [
   ["ᴀ", "a"], // central low unrounded → open front/central a
   ["ᴇ", "e"], // between e and ɛ
   ["ᴏ", "o"], // between o and ɔ
-  // rounded apical vowels: the apical constriction stays, the lips round and protrude.
-  // The engine has no separate ʮ/ʯ vowel tables; `ɿʷ`/`ʅʷ` is the same sound with the
-  // labialization gesture applied, instead of turning them into y/u.
-  ["ʮ", "ɿʷ"], // rounded apical dental → labialized ɿ
-  ["ʯ", "ʅʷ"], // rounded apical retroflex → labialized ʅ
   // syllabic/fricativised apical variants are the same apical vowels for the engine:
   ["ɿ̩", "ɿ"],
   ["ʅ̩", "ʅ"],
