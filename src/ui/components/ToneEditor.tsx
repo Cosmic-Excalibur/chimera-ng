@@ -90,7 +90,7 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
   /** Snap only when a drag comes close to a grid line: just past the line stays free. */
   const snap = (t: number, level: number, off: boolean) => {
     if (off) return { t, level };
-    const divisions = Math.max(1, points.length);
+    const divisions = Math.max(1, points.length - 1);
     const gT = Math.round(t * divisions) / divisions;
     const gL = Math.round(level);
     return {
@@ -242,7 +242,7 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
 
   const ticks: number[] = [];
   for (let l = Math.ceil(view.min); l <= Math.floor(view.max); l++) ticks.push(l);
-  const divisions = Math.max(1, points.length);
+  const divisions = Math.max(1, points.length - 1);
   const ePoint = edit != null ? points[edit] : null;
   const segmentMid = selectedSegment != null && points[selectedSegment] && points[selectedSegment + 1] && controls[selectedSegment]
     ? (() => {
@@ -351,8 +351,8 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
             <text x={M.left - 8} y={y(l) + 3} textAnchor="end" className="tone-axis-text">{l}</text>
           </g>
         ))}
-        {points.map((p, k) => (
-          <line key={`t-${k}`} x1={x(p.t)} x2={x(p.t)} y1={M.top} y2={H - M.bottom} className="tone-grid" />
+        {Array.from({ length: divisions + 1 }, (_, k) => (
+          <line key={`t-${k}`} x1={x(k / divisions)} x2={x(k / divisions)} y1={M.top} y2={H - M.bottom} className="tone-grid" />
         ))}
         <text x={M.left} y={H - 8} className="tone-axis-text">0</text>
         <text x={W - M.right} y={H - 8} textAnchor="end" className="tone-axis-text">1</text>
