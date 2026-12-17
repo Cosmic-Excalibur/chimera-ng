@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { normalizedControls, straightControls, toneLevels, useSettings, type CustomTone, type TonePoint } from "../settings.ts";
+import { defaultTonePoints, normalizedControls, straightControls, toneLevels, useSettings, type CustomTone, type TonePoint } from "../settings.ts";
 import { useStore } from "../store.ts";
 import { speakTone, useSpeech } from "../speech.ts";
 import { Segmented } from "./Controls.tsx";
@@ -253,15 +253,43 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
     if (!a || !b) return;
     nextC[selectedSegment] = straightControls(a, b);
     props.onChange({ controls: nextC });
+    // the reset button is the segment's context action; it goes away with the selection
+    setSelectedSegment(null);
+    setSelected(null);
+    setEdit(null);
+  };
+  const resetGraph = () => {
+    const next = defaultTonePoints();
+    props.onChange({ points: next, controls: normalizedControls(next) });
+    setSelected(null);
+    setSelectedSegment(null);
+    setEdit(null);
+    setView({ min: 1, max: 5 });
+  };
+  const deletePoint = (i: number) => {
+    if (points.length <= 2) return;
+    const next = points.filter((_, j) => j !== i);
+    const nextC = i === 0
+      ? controls.slice(1)
+      : i === points.length - 1
+        ? controls.slice(0, -1)
+        : [...controls.slice(0, i - 1), straightControls(next[i - 1], next[i]), ...controls.slice(i + 1)];
+    props.onChange({ points: next, controls: nextC });
+    setEdit(null);
+    setSelected(null);
+    setSelectedSegment(null);
   };
 
   return (
     <div className="tone-graph" onDragStart={(e) => e.preventDefault()}>
       <div className="tone-graph-tools">
         <span className="tone-hint">Drag the background to pan levels; drag the small handles to shape a gap; right-click a curve to reset it.</span>
-        <div className="tone-zoom" aria-label="Vertical zoom">
-          <button type="button" onPointerDown={zoomDown} onPointerMove={zoomMove} onPointerUp={zoomUp} onPointerCancel={zoomUp} title="Drag up/down to zoom the level axis">+</button>
-          <button type="button" onPointerDown={zoomDown} onPointerMove={zoomMove} onPointerUp={zoomUp} onPointerCancel={zoomUp} title="Drag down/up to zoom the level axis">−</button>
+        <div className="tone-graph-actions">
+          <button type="button" className="tone-reset-graph" onClick={resetGraph} title="Reset the curve to three flat level-3 samples">Reset curve</button>
+          <div className="tone-zoom" aria-label="Vertical zoom">
+            <button type="button" onPointerDown={zoomDown} onPointerMove={zoomMove} onPointerUp={zoomUp} onPointerCancel={zoomUp} title="Drag up/down to zoom the level axis">+</button>
+            <button type="button" onPointerDown={zoomDown} onPointerMove={zoomMove} onPointerUp={zoomUp} onPointerCancel={zoomUp} title="Drag down/up to zoom the level axis">−</button>
+          </div>
         </div>
       </div>
       <svg
@@ -334,6 +362,7 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
             level
             <input type="number" step="0.1" value={ePoint.level.toFixed(1)} onChange={(e) => movePoint(edit!, ePoint.t, Number(e.target.value))} />
           </label>
+          <button type="button" className="tone-point-delete" onClick={() => deletePoint(edit!)} disabled={points.length <= 2} title={points.length <= 2 ? "At least two sample points are required" : "Delete this sample point"}>Delete</button>
           <button type="button" onClick={() => setEdit(null)} title="Close">×</button>
         </div>
       )}
@@ -391,7 +420,7 @@ function ToneCard(props: { tone: CustomTone; duplicate: boolean }) {
             <label className="tone-levels">
               Five-level notation
               <input type="text" value={tone.levels} onChange={(e) => editTone(tone.id, { levels: e.target.value })} placeholder="例如 55 或 214" />
-              <span className="tone-hint">Digits 1–5, one per time step: 55 = level 5 to 5, 214 = low → high → mid-low.</span>
+              <span className="tone-hint">Digits 1–5, one per time step: 5 is highest, 1 is lowest. 55 = level 5 to 5; 214 = 2 → 1 → 4 (low → lowest → high-mid).</span>
             </label>
           ) : (
             <ToneGraph tone={tone} onChange={(patch) => editTone(tone.id, patch)} />

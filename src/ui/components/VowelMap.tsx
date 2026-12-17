@@ -17,6 +17,7 @@ import { nearestVowel } from "./AnatomyView.tsx";
 export function VowelMap() {
   const model = useModel();
   const dragging = useRef(false);
+  const panning = useRef<{ x: number; y: number; u: number; v: number } | null>(null);
   /** wheel zoom: centre in base-range fractions (0..1), and the zoom factor */
   const [view, setView] = useState({ zoom: 1, u: 0.5, v: 0.5 });
   const range = () => {
@@ -118,16 +119,37 @@ export function VowelMap() {
       ref={ref}
       className="vowel-map"
       data-zoom={view.zoom.toFixed(2)}
+      data-view={`${view.u.toFixed(3)},${view.v.toFixed(3)}`}
       onPointerDown={(e) => {
+        if (e.button === 2) {
+          e.preventDefault();
+          panning.current = { x: e.clientX, y: e.clientY, u: view.u, v: view.v };
+          (e.target as Element).setPointerCapture(e.pointerId);
+          return;
+        }
+        if (e.button !== 0) return;
         e.preventDefault();
         dragging.current = true;
         (e.target as Element).setPointerCapture(e.pointerId);
         apply(e);
       }}
-      onPointerMove={(e) => dragging.current && apply(e)}
-      onPointerUp={() => (dragging.current = false)}
-      onPointerCancel={() => (dragging.current = false)}
-      aria-label="Vowel map. Drag to morph between vowels; scroll to zoom."
+      onPointerMove={(e) => {
+        const p = panning.current;
+        if (p) {
+          const r = (e.currentTarget as HTMLCanvasElement).getBoundingClientRect();
+          const s = 1 / view.zoom;
+          const du = ((e.clientX - p.x) / Math.max(1, r.width - 36)) * s;
+          const dv = ((e.clientY - p.y) / Math.max(1, r.height - 36)) * s;
+          const center = (c: number) => Math.min(1 - s / 2, Math.max(s / 2, c));
+          setView((v) => ({ ...v, u: center(p.u - du), v: center(p.v - dv) }));
+          return;
+        }
+        if (dragging.current) apply(e);
+      }}
+      onPointerUp={() => { dragging.current = false; panning.current = null; }}
+      onPointerCancel={() => { dragging.current = false; panning.current = null; }}
+      onContextMenu={(e) => e.preventDefault()}
+      aria-label="Vowel map. Drag to morph between vowels; scroll to zoom; right-drag to pan."
       role="slider"
       aria-valuetext="vowel position"
     />

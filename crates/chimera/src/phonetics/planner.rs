@@ -982,10 +982,11 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
                         gestures.push(g);
                     } else {
                         // The closure itself must be voiceless, or d and t become the same
-                        // sound; part the folds during the closure and close them again before
-                        // the release, so the closure has no voice bar but the VOT stays 0.
+                        // sound; hold the glottis closed through the closure instead of merely
+                        // opening it, so air cannot hiss through the closing tip gap while the
+                        // burst keeps its VOT of zero.
                         let close_at = js_max(t0 + 0.005, release_t - 0.012);
-                        gestures.push(Gesture::new(t0 - 0.01, close_at, 0.02, 0.012, 6.0, one(ControlKey::ABDUCTION, 0.22)).label("voiceless closure"));
+                        gestures.push(Gesture::new(t0 - 0.008, close_at, 0.018, 0.012, 6.0, one(ControlKey::CLOSURE, 1.0)).label("voiceless closure"));
                         voiced_again = t1;
                     }
                 } else {
@@ -1006,6 +1007,15 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
                         (true, Some(v)) if v < ramp_vot => (0.10, js_max(0.010, 0.045 * (v / ramp_vot))),
                         _ => (0.25, 0.045),
                     };
+                    // The tip closes more slowly than the lips or dorsum. With the glottis opening
+                    // from early in the closure, the still-open alveolar/dental gap acts as a jet
+                    // source on the incisors: a short loud hiss before every t/t̪ that is not
+                    // aspiration. Keep the glottis closed until the release for those two places;
+                    // the aspiration gesture below then opens it as the closure lets go.
+                    if def.manner == Manner::Stop && matches!(def.place, "alveolar" | "dental") {
+                        let close_at = js_max(t0 + 0.005, release_t - 0.012);
+                        gestures.push(Gesture::new(t0 - 0.01, close_at, 0.02, 0.012, 6.0, one(ControlKey::CLOSURE, 1.0)).label("silent closure"));
+                    }
                     let g = Gesture::new(t0 + open_frac * dur, t1 + past, 0.035, ramp_out, 6.0, one(ControlKey::ABDUCTION, 0.36)).label("aspiration");
                     voiced_again = g.end();
                     gestures.push(g);

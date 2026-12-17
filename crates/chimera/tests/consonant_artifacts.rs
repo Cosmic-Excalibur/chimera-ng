@@ -155,3 +155,55 @@ fn an_f_does_not_click() {
     }
     assert!(loud.is_empty(), "f/v onsets that click: {loud:?}");
 }
+
+/// RMS in dB over [a, b), mean removed (noise, not a DC step).
+fn rms_db(x: &[f32], a: f64, b: f64) -> f64 {
+    let i = idx(a).min(x.len());
+    let j = idx(b).min(x.len());
+    if j <= i { return -180.0; }
+    let n = (j - i) as f64;
+    let mean = x[i..j].iter().map(|v| *v as f64).sum::<f64>() / n;
+    let r = (x[i..j].iter().map(|v| (*v as f64 - mean).powi(2)).sum::<f64>() / n).sqrt();
+    20.0 * (r + 1e-12).log10()
+}
+
+/// Render a planned phrase and return the waveform plus the voice's voicing at every control block.
+fn render_voicing(plan: &Plan, body: HumanBody, f0: f64) -> (Vec<f32>, Vec<f64>) {
+    let mut v = HumanVoice::new(FS, body, 2);
+    v.set_source(&SourcePatch::f0(f0));
+    v.schedule(&plan.gestures);
+    let mut out = vec![0.0f32; (FS * (plan.end + 0.3)).round() as usize];
+    let mut voicing = Vec::new();
+    for chunk in out.chunks_mut(64) {
+        v.render(chunk);
+        voicing.push(v.glottis.voicing);
+    }
+    (out, voicing)
+}
+
+/// An alveolar/dental stop closes with the tip, slower than the lips or dorsum. With the glottis
+/// open through the still-narrow tip gap, the incisor obstacle source made a short loud hiss before
+/// every t/t̪, absent from p/k and the voiced d. The closure is now silent (glottally closed) while
+/// the tip seats; the burst and aspiration still come at the release. This measures the closure
+/// itself: t/t̪ must be much quieter than the voiced d there, and must remain unvoiced.
+#[test]
+fn a_tip_stop_does_not_hiss_before_its_release() {
+    for (body, name, f0) in VOICES {
+        for written in ["ˈɑtɑ", "ˈɑt̪ɑ", "ˈɑtʰɑ", "ˈɑt̪ʰɑ"] {
+            let plan = plan_utterance(&tokenize_ipa(written), &options(name, f0));
+            let t = plan.segments.iter().find(|s| s.ipa == "t").unwrap();
+            let (wave, voicing) = render_voicing(&plan, body, f0);
+            let (a, b) = (t.t0 + 0.018, t.t1 - 0.042);
+            let t_level = rms_db(&wave, a, b);
+            let d_plan = plan_utterance(&tokenize_ipa("ˈɑdɑ"), &options(name, f0));
+            let d = d_plan.segments.iter().find(|s| s.ipa == "d").unwrap();
+            let (d_wave, _) = render_voicing(&d_plan, body, f0);
+            let d_level = rms_db(&d_wave, d.t0 + 0.018, d.t1 - 0.042);
+            let block = |t: f64| ((t * FS / 64.0) as usize).min(voicing.len() - 1);
+            let peak = voicing[block(t.t0 + 0.02)..=block(t.t1 - 0.045)].iter().cloned().fold(0.0, f64::max);
+            println!("{name} {written}: closure {t_level:.1} dB, d {d_level:.1} dB, difference {:.1} dB, voicing {peak:.3}", d_level - t_level);
+            assert!(d_level - t_level > 5.0, "{name} {written}: tip-stop closure is only {:.1} dB below the voiced d", d_level - t_level);
+            assert!(peak < 0.2, "{name} {written}: the voiceless closure voiced at {peak:.2}");
+        }
+    }
+}

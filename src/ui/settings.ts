@@ -29,6 +29,11 @@ export function straightControls(a: TonePoint, b: TonePoint): ToneControls {
   return { c1: at(1 / 3), c2: at(2 / 3) };
 }
 
+/** The default curve: three flat level-3 samples. */
+export function defaultTonePoints(): TonePoint[] {
+  return [{ t: 0, level: 3 }, { t: 0.5, level: 3 }, { t: 1, level: 3 }];
+}
+
 /** Old curve-mode tones (Catmull-Rom through the samples) keep their shape as Bezier handles. */
 function legacyBezierControls(points: TonePoint[]): ToneControls[] {
   const pts = sortedPoints(points);
@@ -144,8 +149,8 @@ export const useSettings = create<SettingsState>((set, get) => ({
   setHanziReference: (v) => set({ hanziReference: v }),
   setBreathyFlow: (v) => set({ breathyFlow: v }),
   addTone: () => {
-    const points = [{ t: 0, level: 5 }, { t: 0.25, level: 5 }, { t: 0.5, level: 4 }, { t: 0.75, level: 3 }, { t: 1, level: 2 }];
-    set({ customTones: [...get().customTones, { id: newId(), name: "新声调", mode: "levels", levels: "55", points, controls: normalizedControls(points) }] });
+    const points = defaultTonePoints();
+    set({ customTones: [...get().customTones, { id: newId(), name: "新声调", mode: "levels", levels: "33", points, controls: normalizedControls(points) }] });
   },
   editTone: (id, patch) => set({ customTones: get().customTones.map((t) => (t.id === id ? { ...t, ...patch } : t)) }),
   removeTone: (id) => set({ customTones: get().customTones.filter((t) => t.id !== id) }),
