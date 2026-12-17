@@ -3811,7 +3811,7 @@ html.in-browser .resize-grip {
   border-color: var(--blue-dim);
 }
 
-.tone-graph svg {
+.tone-graph > svg {
   display: block;
   width: 100%;
   height: auto;

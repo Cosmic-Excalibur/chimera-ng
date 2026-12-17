@@ -271,7 +271,8 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
     setView({ min: 1, max: 5 });
   };
   const deletePoint = (i: number) => {
-    if (points.length <= 2) return;
+    // The two boundary samples anchor the curve and stay; only interior samples can go.
+    if (points.length <= 2 || i === 0 || i === points.length - 1) return;
     const next = points.filter((_, j) => j !== i);
     const nextC = i === 0
       ? controls.slice(1)
@@ -401,7 +402,7 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
             level
             <input type="number" step="0.1" value={ePoint.level.toFixed(1)} onChange={(e) => movePoint(edit!, ePoint.t, Number(e.target.value))} />
           </label>
-          <button type="button" className="tone-point-delete" onClick={() => deletePoint(edit!)} disabled={points.length <= 2} title={points.length <= 2 ? "At least two sample points are required" : "Delete this sample point"} aria-label="Delete sample point">
+          <button type="button" className="tone-point-delete" onClick={() => deletePoint(edit!)} disabled={edit === 0 || edit === points.length - 1 || points.length <= 2} title={edit === 0 || edit === points.length - 1 ? "The end samples cannot be deleted" : points.length <= 2 ? "At least two sample points are required" : "Delete this sample point"} aria-label="Delete sample point">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
             </svg>
