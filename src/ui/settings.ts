@@ -29,6 +29,19 @@ export function straightControls(a: TonePoint, b: TonePoint): ToneControls {
   return { c1: at(1 / 3), c2: at(2 / 3) };
 }
 
+/** Old curve-mode tones (Catmull-Rom through the samples) keep their shape as Bezier handles. */
+function legacyBezierControls(points: TonePoint[]): ToneControls[] {
+  const pts = sortedPoints(points);
+  return pts.slice(0, -1).map((a, i) => {
+    const b = pts[i + 1];
+    const p0 = pts[Math.max(0, i - 1)], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const dt = b.t - a.t;
+    const m0 = ((b.level - p0.level) / Math.max(1e-9, b.t - p0.t)) * dt;
+    const m1 = ((p3.level - a.level) / Math.max(1e-9, p3.t - a.t)) * dt;
+    return { c1: { t: a.t + dt / 3, level: a.level + m0 / 3 }, c2: { t: b.t - dt / 3, level: b.level - m1 / 3 } };
+  });
+}
+
 /** Controls for every gap; missing or stale old data falls back to straight lines. */
 export function normalizedControls(points: TonePoint[], controls?: ToneControls[]): ToneControls[] {
   const pts = sortedPoints(points);
@@ -107,9 +120,14 @@ function kept() {
       hanziReference: typeof k?.hanziReference === "boolean" ? k.hanziReference : initial.hanziReference,
       breathyFlow: typeof k?.breathyFlow === "boolean" ? k.breathyFlow : initial.breathyFlow,
       customTones: Array.isArray(k?.customTones)
-        ? (k.customTones as CustomTone[]).map((t) => {
+        ? (k.customTones as (CustomTone & { curve?: "linear" | "bezier" })[]).map((t) => {
             const points = Array.isArray(t.points) ? t.points : [];
-            return { id: t.id, name: t.name, mode: t.mode === "curve" ? "curve" : "levels", levels: t.levels ?? "55", points, controls: normalizedControls(points, t.controls) } as CustomTone;
+            const controls = t.controls
+              ? normalizedControls(points, t.controls)
+              : t.curve === "bezier"
+                ? normalizedControls(points, legacyBezierControls(points))
+                : normalizedControls(points);
+            return { id: t.id, name: t.name, mode: t.mode === "curve" ? "curve" : "levels", levels: t.levels ?? "55", points, controls } as CustomTone;
           })
         : initial.customTones,
     };
