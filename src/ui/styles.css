@@ -2095,10 +2095,33 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .say-row {
+  position: relative;
   display: flex;
   gap: 10px;
   align-items: center;
   min-width: 0;
+}
+
+.say-grip {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--text-dim);
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.say-grip:hover {
+  color: var(--blue);
+}
+
+.say-grip svg {
+  pointer-events: none;
 }
 
 .say-hanzi input {
@@ -2126,7 +2149,7 @@ input[type="range"]::-moz-range-thumb {
   min-width: 0;
   height: 100%;
   min-height: 64px;
-  resize: vertical;
+  resize: none;
   padding: 6px 10px;
   font-size: 14px;
   line-height: 1.35;
@@ -3621,12 +3644,15 @@ html.in-browser .resize-grip {
   min-width: 220px;
 }
 
-.tone-card-head .segmented {
-  margin-bottom: 1px;
+.tone-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
 }
 
+.tone-icon,
 .tone-delete {
-  margin-left: auto;
   border: 1px solid var(--line);
   border-radius: 50%;
   width: 26px;
@@ -3638,9 +3664,34 @@ html.in-browser .resize-grip {
   cursor: pointer;
 }
 
+.tone-icon:hover {
+  color: var(--blue);
+  border-color: var(--blue-dim);
+}
+
+.tone-audition:hover {
+  color: var(--blue);
+}
+
+.tone-toggle svg {
+  transition: transform 0.14s ease;
+}
+
+.tone-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
 .tone-delete:hover {
   color: var(--red);
   border-color: var(--red);
+}
+
+.tone-details {
+  margin-top: 10px;
+}
+
+.tone-details > .segmented {
+  margin-bottom: 2px;
 }
 
 .tone-levels {

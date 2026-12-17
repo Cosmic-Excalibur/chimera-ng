@@ -94,6 +94,78 @@ function Lines() {
   );
 }
 
+/** Bottom-right grip of the IPA input: grows the whole s-say row by taking height from the row
+ * below, never by making the right panel (or the page) taller. */
+function SayResizeGrip() {
+  const drag = useRef<{ id: number; y: number; rows: number[]; index: number; minA: number; minB: number; parent: HTMLElement } | null>(null);
+  const parse = (s: string) => s.split(/\s+/).map(parseFloat).filter((n) => Number.isFinite(n) && n > 0);
+  return (
+    <span
+      className="say-grip"
+      role="separator"
+      aria-label="Resize the IPA input"
+      title="Drag to resize the input; it stops at the panel bounds"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        const parent = (e.currentTarget as HTMLElement).closest<HTMLElement>(".right-speak");
+        const say = parent?.querySelector<HTMLElement>(".s-say");
+        if (!parent || !say) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const cs = getComputedStyle(parent);
+        const rows = parse(cs.gridTemplateRows);
+        const gap = parseFloat(cs.rowGap) || 0;
+        const parentRect = parent.getBoundingClientRect();
+        const sayTop = say.getBoundingClientRect().top - parentRect.top;
+        let index = -1, at = 0;
+        rows.forEach((r, i) => {
+          if (sayTop >= at - 2 && sayTop < at + r + gap) index = i;
+          at += r + gap;
+        });
+        if (index < 0 || index + 1 >= rows.length) return;
+        // Measure the real content floors of the two rows involved; if the input grows, only the
+        // row below gives up height, and it stops at its own minimum.
+        const saved = parent.style.gridTemplateRows;
+        parent.style.gridTemplateRows = rows.map(() => "min-content").join(" ");
+        const measured = parse(getComputedStyle(parent).gridTemplateRows);
+        parent.style.gridTemplateRows = saved;
+        drag.current = {
+          id: e.pointerId,
+          y: e.clientY,
+          rows,
+          index,
+          minA: Math.min(rows[index], measured[index] ?? 0),
+          minB: Math.min(rows[index + 1], measured[index + 1] ?? 0),
+          parent,
+        };
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (!d || d.id !== e.pointerId) return;
+        const dy = e.clientY - d.y;
+        const lo = Math.min(0, d.minA - d.rows[d.index]);
+        const hi = Math.max(0, d.rows[d.index + 1] - d.minB);
+        const delta = Math.max(lo, Math.min(hi, dy));
+        const next = d.rows.slice();
+        next[d.index] += delta;
+        next[d.index + 1] -= delta;
+        const total = next.reduce((a, b) => a + b, 0);
+        d.parent.style.gridTemplateRows = next.map((n) => `minmax(0, ${(n / total) * 1000}fr)`).join(" ");
+        // the grid grips live in .right-speak; keep them aligned with the row change
+        window.dispatchEvent(new Event("resize"));
+      }}
+      onPointerUp={() => (drag.current = null)}
+      onPointerCancel={() => (drag.current = null)}
+      onLostPointerCapture={() => (drag.current = null)}
+    >
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path d="M15 5 5 15M15 9 9 15M15 13 13 15" fill="none" stroke="currentColor" strokeWidth="1" />
+      </svg>
+    </span>
+  );
+}
+
 export function SpeakRight() {
   const body = useStore((s) => s.body);
   const f0 = useStore((s) => s.source.f0);
@@ -276,6 +348,7 @@ export function SpeakRight() {
               aria-label={xsampa ? "X-SAMPA Chinese tone IPA to speak" : chinese ? "Chinese tone IPA to speak" : ipa ? "IPA to speak" : "Text to speak"}
               placeholder={xsampa ? "Type Chinese X-SAMPA with tone values, for example ni_25 xAu_^_2112" : chinese ? "Type IPA with tone values, for example ni25 xɑu̯2112" : ipa ? "Type IPA, for example ˈhɛloʊ" : inPlugin ? "One line per note" : "Type something for the voice to say"}
             />
+            <SayResizeGrip />
           </div>
           {hanziReference && (
             <div className="say-row say-hanzi">

@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from "react";
-import { normalizedControls, straightControls, useSettings, type CustomTone, type TonePoint } from "../settings.ts";
+import { normalizedControls, straightControls, toneLevels, useSettings, type CustomTone, type TonePoint } from "../settings.ts";
+import { useStore } from "../store.ts";
+import { speakTone, useSpeech } from "../speech.ts";
 import { Segmented } from "./Controls.tsx";
 
 const W = 600, H = 320;
@@ -34,7 +36,7 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
   const [selectedSegment, setSelectedSegment] = useState<number | null>(null);
   const [edit, setEdit] = useState<number | null>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const drag = useRef<{ kind: "point"; i: number } | { kind: "control"; segment: number; which: "c1" | "c2" } | null>(null);
+  const drag = useRef<{ kind: "point"; i: number } | { kind: "control"; segment: number; which: "c1" | "c2" } | { kind: "pan"; y: number; min: number; max: number } | null>(null);
   const zoomDrag = useRef<{ y: number; min: number; max: number; moved: boolean } | null>(null);
   const points = useMemo(() => sortPoints(tone.points), [tone.points]);
   const controls = useMemo(() => normalizedControls(points, tone.controls), [points, tone.controls]);
@@ -94,6 +96,15 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
       level: Math.abs(y(level) - y(gL)) <= SNAP_PX ? gL : level,
     };
   };
+  /** A gap whose handles lie on the samples' straight line; moving a sample must keep it straight. */
+  const isStraight = (seg: number) => {
+    const a = points[seg], b = points[seg + 1], c = controls[seg];
+    if (!a || !b || !c) return false;
+    const dt = b.t - a.t, dl = b.level - a.level;
+    const off = (p: TonePoint) => Math.abs((p.t - a.t) * dl - (p.level - a.level) * dt);
+    const scale = Math.max(1e-6, Math.abs(dt) + Math.abs(dl));
+    return off(c.c1) <= 1e-7 * scale && off(c.c2) <= 1e-7 * scale;
+  };
   /** Move a sample and carry its adjacent handles with it, keeping each handle inside its gap. */
   const movePoint = (i: number, t: number, level: number) => {
     const next = points.map((q) => ({ ...q }));
@@ -104,9 +115,18 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
       const c = nextC[seg];
       if (!c) continue;
       const a = next[seg], b = next[seg + 1];
-      for (const which of ["c1", "c2"] as const) {
-        c[which] = { t: clamp(c[which].t + dt, a.t, b.t), level: c[which].level + dl };
+      if (isStraight(seg)) {
+        nextC[seg] = straightControls(a, b);
+        continue;
       }
+      // The handle attached to the dragged sample follows it; the handle attached to the other
+      // endpoint stays with that endpoint. (The old code translated both ends' handles by dt, so
+      // a straight gap bent and a curved gap slid away from its far anchor.)
+      const which = seg === i - 1 ? "c2" : "c1";
+      c[which] = { t: clamp(c[which].t + dt, a.t, b.t), level: c[which].level + dl };
+      // keep the other time handle inside the new gap
+      const other = which === "c1" ? "c2" : "c1";
+      c[other].t = clamp(c[other].t, a.t, b.t);
     }
     props.onChange({ points: next, controls: nextC });
   };
@@ -130,6 +150,10 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
       return;
     }
     setSelected(null); setSelectedSegment(null); setEdit(null);
+    // empty graph: drag the coordinate system's level view (left-click; right-click still adds a
+    // sample). Capture on the svg so the pan continues outside the graph.
+    drag.current = { kind: "pan", y: e.clientY, min: view.min, max: view.max };
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const d = drag.current;
@@ -141,6 +165,15 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
       const hi = d.i < points.length - 1 ? points[d.i + 1].t - 0.01 : 1;
       const s = snap(rawT, rawL, e.shiftKey);
       movePoint(d.i, clamp(s.t, lo, hi), s.level);
+      return;
+    }
+    if (d.kind === "pan") {
+      // Shift the frequency window by the same proportion as the pointer moves down the plot, so
+      // panning follows the cursor even though the level axis is logarithmic.
+      const fLo = freq(d.min), fHi = freq(d.max), spanF = fHi - fLo;
+      const shift = (e.clientY - d.y) * (spanF / PH);
+      const toLevel = (f: number) => 3 + (12 / TONE_STEP) * Math.log2(f);
+      setView({ min: toLevel(fLo + shift), max: toLevel(fHi + shift) });
       return;
     }
     const c = controls[d.segment];
@@ -225,7 +258,7 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
   return (
     <div className="tone-graph" onDragStart={(e) => e.preventDefault()}>
       <div className="tone-graph-tools">
-        <span className="tone-hint">Drag the small handles to shape a gap; right-click a curve to reset it.</span>
+        <span className="tone-hint">Drag the background to pan levels; drag the small handles to shape a gap; right-click a curve to reset it.</span>
         <div className="tone-zoom" aria-label="Vertical zoom">
           <button type="button" onPointerDown={zoomDown} onPointerMove={zoomMove} onPointerUp={zoomUp} onPointerCancel={zoomUp} title="Drag up/down to zoom the level axis">+</button>
           <button type="button" onPointerDown={zoomDown} onPointerMove={zoomMove} onPointerUp={zoomUp} onPointerCancel={zoomUp} title="Drag down/up to zoom the level axis">−</button>
@@ -234,6 +267,7 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
       <svg
         ref={svg}
         viewBox={`0 0 ${W} ${H}`}
+        data-view={`${view.min.toFixed(2)},${view.max.toFixed(2)}`}
         role="img"
         aria-label="Tone curve editor. Drag sample points and their Bezier control handles; right-click a curve to select it or empty space to add a sample point."
         onPointerDown={onDown}
@@ -310,7 +344,18 @@ function ToneGraph(props: { tone: CustomTone; onChange: (p: Partial<CustomTone>)
 function ToneCard(props: { tone: CustomTone; duplicate: boolean }) {
   const { editTone, removeTone } = useSettings();
   const { tone } = props;
+  const start = useStore((s) => s.start);
+  const body = useStore((s) => s.body);
+  const f0 = useStore((s) => s.source.f0);
+  const rate = useSpeech((s) => s.rate);
+  const [expanded, setExpanded] = useState(true);
   const nameInvalid = !tone.name.trim() || /[\[\]]/.test(tone.name) || props.duplicate;
+  const detailsId = `tone-details-${tone.id}`;
+  const audition = async () => {
+    await start();
+    if (!useStore.getState().started) return;
+    speakTone("ɑ[__preview_tone__]", { body, rate, f0 }, toneLevels(tone));
+  };
   return (
     <section className="tone-card" aria-label={`Custom tone ${tone.name || "unnamed"}`}>
       <div className="tone-card-head">
@@ -318,25 +363,42 @@ function ToneCard(props: { tone: CustomTone; duplicate: boolean }) {
           Name
           <input type="text" value={tone.name} onChange={(e) => editTone(tone.id, { name: e.target.value })} placeholder="例如 高平 / high" aria-invalid={nameInvalid} />
         </label>
-        <Segmented<"levels" | "curve">
-          label="Tone mode"
-          value={tone.mode}
-          onChange={(mode) => editTone(tone.id, { mode })}
-          options={[{ value: "levels", label: "Five-level" }, { value: "curve", label: "Curve" }]}
-        />
-        <button type="button" className="tone-delete" onClick={() => removeTone(tone.id)} title="Delete this tone">×</button>
+        <div className="tone-card-actions">
+          <button type="button" className="tone-icon tone-audition" onClick={() => void audition()} title="Preview [ɑ] with this tone" aria-label="Preview [ɑ] with this tone">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 9v6h4l5 4V5L8 9H4z" />
+              <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
+            </svg>
+          </button>
+          <button type="button" className="tone-icon tone-toggle" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded} aria-controls={detailsId} title={expanded ? "Hide tone details" : "Show tone details"} aria-label={expanded ? "Hide tone details" : "Show tone details"}>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+          <button type="button" className="tone-delete" onClick={() => removeTone(tone.id)} title="Delete this tone">×</button>
+        </div>
       </div>
       {nameInvalid && <p className="tone-error">Use a non-empty, unique name without [ or ].</p>}
-      {tone.mode === "levels" ? (
-        <label className="tone-levels">
-          Five-level notation
-          <input type="text" value={tone.levels} onChange={(e) => editTone(tone.id, { levels: e.target.value })} placeholder="例如 55 或 214" />
-          <span className="tone-hint">Digits 1–5, one per time step: 55 = level 5 to 5, 214 = low → high → mid-low.</span>
-        </label>
-      ) : (
-        <ToneGraph tone={tone} onChange={(patch) => editTone(tone.id, patch)} />
+      {expanded && (
+        <div className="tone-details" id={detailsId}>
+          <Segmented<"levels" | "curve">
+            label="Tone mode"
+            value={tone.mode}
+            onChange={(mode) => editTone(tone.id, { mode })}
+            options={[{ value: "levels", label: "Five-level" }, { value: "curve", label: "Curve" }]}
+          />
+          {tone.mode === "levels" ? (
+            <label className="tone-levels">
+              Five-level notation
+              <input type="text" value={tone.levels} onChange={(e) => editTone(tone.id, { levels: e.target.value })} placeholder="例如 55 或 214" />
+              <span className="tone-hint">Digits 1–5, one per time step: 55 = level 5 to 5, 214 = low → high → mid-low.</span>
+            </label>
+          ) : (
+            <ToneGraph tone={tone} onChange={(patch) => editTone(tone.id, patch)} />
+          )}
+          <p className="tone-hint">In the text box, write the name after a syllable in brackets: <code>ni[{tone.name || "name"}]</code>; in X-SAMPA Chinese, <code>ni_[{tone.name || "name"}]</code> also works.</p>
+        </div>
       )}
-      <p className="tone-hint">In the text box, write the name after a syllable in brackets: <code>ni[{tone.name || "name"}]</code>; in X-SAMPA Chinese, <code>ni_[{tone.name || "name"}]</code> also works.</p>
     </section>
   );
 }

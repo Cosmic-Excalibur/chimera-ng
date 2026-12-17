@@ -183,10 +183,13 @@ export function checkTone(text: string, o: { body: BodyMix; rate: number; f0: nu
 }
 
 /** Say Chinese tone-IPA: IPA syllables with five-level tones, groups and equal slots. */
-export function speakTone(text: string, o: { body: BodyMix; rate: number; f0: number }): SpokenPlan | null {
+export function speakTone(text: string, o: { body: BodyMix; rate: number; f0: number }, previewLevels?: number[]): SpokenPlan | null {
   if (!text.trim()) return null;
   const set = useSettings.getState();
-  const customTones = Object.fromEntries(set.customTones.filter((t) => t.name.trim()).map((t) => [t.name, toneLevels(t)]));
+  const customTones: Record<string, number[]> = Object.fromEntries(set.customTones.filter((t) => t.name.trim()).map((t) => [t.name, toneLevels(t)]));
+  // Settings auditions a tone without requiring it to have a valid/unique name: supply it under
+  // a private name and let the tone-IPA parser attach it to the [ɑ] syllable.
+  if (previewLevels) customTones.__preview_tone__ = previewLevels;
   const made = planToneSpeech(text, { body: o.body, t0: 0, f0: o.f0, rate: o.rate, vowelTransitions: set.vowelTransitions, breathyFlow: set.breathyFlow, customTones });
   const hanzi = Array.from(useSpeech.getState().hanzi.replace(/\s+/g, ""));
   if (!made.plan.segments.length) return null;
