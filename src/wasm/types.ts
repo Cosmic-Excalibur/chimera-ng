@@ -226,6 +226,12 @@ export interface ToneOptions {
   minVoiced?: number;
   /** a neutral-tone syllable's speed relative to a normal one (default 1.2) */
   neutralSpeed?: number;
+  /** smooth vowel-to-vowel transitions; false makes the step abrupt */
+  vowelTransitions?: boolean;
+  /** 清音浊流: breathy voiced release from voiceless stops/affricates */
+  breathyFlow?: boolean;
+  /** custom tone names to levels, used as `[name]` after a syllable */
+  customTones?: Record<string, number[]>;
 }
 
 export interface ToneSyllableOut {

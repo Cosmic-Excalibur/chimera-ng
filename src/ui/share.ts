@@ -15,7 +15,7 @@ import { useSing } from "./singing.ts";
 import { useSpeech } from "./speech.ts";
 import { useStore, type Mode, type ViewOptions } from "./store.ts";
 
-const MODES: readonly Mode[] = ["play", "speak", "sing", "bestiary", "beatbox", "learn"];
+const MODES: readonly Mode[] = ["play", "speak", "sing", "bestiary", "beatbox", "learn", "settings"];
 const LANGS: readonly Lang[] = ["en", "tr", "fi"];
 
 const isMode = (v: string | null): v is Mode => v !== null && (MODES as readonly string[]).includes(v);

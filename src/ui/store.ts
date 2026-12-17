@@ -11,7 +11,7 @@ import { singNoteOn, singNoteOff, stopSinging } from "./singing.ts";
 import { stopSpeaking } from "./speech.ts";
 import { connectMidi, disconnectMidi, type MidiStatus } from "./midi.ts";
 
-export type Mode = "play" | "speak" | "sing" | "bestiary" | "beatbox" | "learn";
+export type Mode = "play" | "speak" | "sing" | "bestiary" | "beatbox" | "learn" | "settings";
 
 export interface BeatState {
   steps: (BeatStep | null)[];

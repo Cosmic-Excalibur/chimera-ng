@@ -274,6 +274,13 @@ pub struct PlanOptions {
     /// closed through the breath; before a `|` it must release at the next phrase's onset.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub final_phrase: bool,
+    /// smooth transitions between vowels (opening, tongue position, rounding). None/true: the
+    /// usual coarticulated vowel gestures; false: a short, abrupt step between them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vowel_transitions: Option<bool>,
+    /// 清音浊流: a voiceless stop/affricate releases with a breathy voiced airflow.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub breathy_flow: Option<bool>,
 }
 
 /// JS truthiness of an optional number (`if (s.f0)`: 0 and NaN are false).
@@ -687,6 +694,7 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
     }
     let end = t;
     // ---- vowel gestures: overlap neighbours so the tongue travels vowel-to-vowel
+    let smooth_vowels = o.vowel_transitions.unwrap_or(true);
     let v_idx: SmallVec<[usize; INLINE_SEGMENTS]> = segs.iter().enumerate().filter(|(_, s)| s.vowel.is_some()).map(|(i, _)| i).collect();
     for (n, &i) in v_idx.iter().enumerate() {
         let prev = if n > 0 { times[v_idx[n - 1]].t1 } else { times[i].t0 - 0.08 };
@@ -694,15 +702,15 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
         // vowel-to-vowel through the consonant (Öhman): the previous vowel lets go early in the gap
         // and the next one's target ramps in over most of it, so the tongue body is already near
         // the next vowel at the release and the transitions carry the consonant's place
-        let mut r_in = js_max(0.03, 0.75 * (times[i].t0 - prev)) + 0.01;
-        let mut r_out = js_max(0.03, 0.4 * (next - times[i].t1)) + 0.01;
+        let mut r_in = if smooth_vowels { js_max(0.03, 0.75 * (times[i].t0 - prev)) + 0.01 } else { 0.005 };
+        let mut r_out = if smooth_vowels { js_max(0.03, 0.4 * (next - times[i].t1)) + 0.01 } else { 0.005 };
         // a glide off the vowel right before it (`Segment::glide`): it comes in over its given time
         // and that vowel lets go over the glide's own length, so the tongue is on its way from the
         // start of the one ramp to the end of the other and holds neither target in between
-        if let Some(g) = segs[i].glide.filter(|_| i > 0 && segs[i - 1].vowel.is_some()) {
+        if smooth_vowels && let Some(g) = segs[i].glide.filter(|_| i > 0 && segs[i - 1].vowel.is_some()) {
             r_in = js_max(0.01, g);
         }
-        if i + 1 < segs.len() && segs[i + 1].vowel.is_some() && segs[i + 1].glide.is_some() {
+        if smooth_vowels && i + 1 < segs.len() && segs[i + 1].vowel.is_some() && segs[i + 1].glide.is_some() {
             r_out = js_max(0.01, times[i + 1].t1 - times[i + 1].t0);
         }
         gestures.push(Gesture::new(times[i].t0, times[i].t1, r_in, r_out, 1.0, artic_targets(segs[i].vowel.as_ref().unwrap())).label(segs[i].ipa));
@@ -909,7 +917,8 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
         }
         // a breathy-voiced release (Hindi bʱ): the folds part as the closure lets go and stay
         // apart into the start of the vowel
-        if s.breathy == Some(true) && !unreleased && def.voicing == Voicing::Voiced && matches!(def.manner, Manner::Stop | Manner::Affricate) {
+        let breathy_from_setting = o.breathy_flow.unwrap_or(false) && def.voicing == Voicing::Voiceless;
+        if (s.breathy == Some(true) || breathy_from_setting) && !unreleased && matches!(def.manner, Manner::Stop | Manner::Affricate) {
             let until = js_min(t1 + BREATHY_RELEASE, times.get(i + 1).map_or(f64::MAX, |n| n.t1));
             gestures.push(Gesture::new(t1 - 0.02, until, 0.03, 0.03, 5.0, one(ControlKey::ABDUCTION, BREATHY_ABDUCTION)).label("breathy"));
         }

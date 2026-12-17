@@ -16,6 +16,7 @@ import { Chip, Screen } from "./components/Screen.tsx";
 import { SpeakRight, speechInfo, speechSlots, speechWords } from "./components/SpeakPanel.tsx";
 import { BestiaryRight } from "./components/BestiaryPanel.tsx";
 import { LearnRight } from "./components/LearnPanel.tsx";
+import { SettingsRight } from "./components/SettingsPanel.tsx";
 import { CreatureView } from "./components/CreatureView.tsx";
 import { BeatboxRight, BeatOverlay, beatInfo, beatSlots } from "./components/BeatboxPanel.tsx";
 import { SingRight, singInfo, singWords } from "./components/SingPanel.tsx";
@@ -80,6 +81,25 @@ function ShareButton() {
   );
 }
 
+function SettingsButton() {
+  const mode = useStore((s) => s.mode);
+  const setMode = useStore((s) => s.setMode);
+  return (
+    <button
+      type="button"
+      className={`share-link settings-link${mode === "settings" ? " on" : ""}`}
+      onClick={() => setMode("settings")}
+      aria-label="Settings"
+      title="Settings"
+    >
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3.2" />
+        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2 2-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.1h-2.8v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1-2-2 .1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H4.7v-2.8h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 2-2 .1.1a1.7 1.7 0 0 0 1.9.3h.2a1.7 1.7 0 0 0 .9-1.6V4.7h2.8v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1 2 2-.1.1a1.7 1.7 0 0 0-.3 1.9v.2a1.7 1.7 0 0 0 1.6.9h.1v2.8h-.1a1.7 1.7 0 0 0-1.6 1Z" />
+      </svg>
+    </button>
+  );
+}
+
 function TopBar() {
   const started = useStore((s) => s.started);
   const volume = useStore((s) => s.volume);
@@ -126,6 +146,7 @@ function TopBar() {
       />
       <div className="topbar-right">
         {!inPlugin && <ShareButton />}
+        {!inPlugin && <SettingsButton />}
         <label className="volume">
           <span>Volume</span>
           <input type="range" min={0} max={1} step={0.01} value={volume} onChange={(e) => setVolume(Number(e.target.value))} style={{ "--pos": `${volume * 100}%` } as React.CSSProperties} />
@@ -274,7 +295,7 @@ function Wall() {
       <TopBar />
       <main className={`wall wall-${mode}`}>
         <LeftScreen />
-        {mode === "play" ? <PlayRight /> : mode === "speak" ? <SpeakRight /> : mode === "sing" ? <SingRight /> : mode === "beatbox" ? <BeatboxRight /> : mode === "learn" ? <LearnRight /> : <BestiaryRight />}
+        {mode === "play" ? <PlayRight /> : mode === "speak" ? <SpeakRight /> : mode === "sing" ? <SingRight /> : mode === "beatbox" ? <BeatboxRight /> : mode === "learn" ? <LearnRight /> : mode === "settings" ? <SettingsRight /> : <BestiaryRight />}
       </main>
       {inPlugin && <ResizeGrip />}
     </div>

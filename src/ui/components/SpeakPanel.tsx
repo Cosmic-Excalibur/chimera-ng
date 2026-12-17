@@ -9,7 +9,7 @@ import { Slider } from "./Controls.tsx";
 import { Chip, Screen } from "./Screen.tsx";
 import { LangPick } from "./LangPick.tsx";
 import { ActionBar, PrimaryButton } from "./ActionBar.tsx";
-import { ScoreView, planNow } from "./ScoreView.tsx";
+import { ScoreView, ScoreFollowButton, planNow } from "./ScoreView.tsx";
 import { TubeView } from "./TubeView.tsx";
 import { Stroboscope } from "./Stroboscope.tsx";
 import type { InfoFn, SlotsFn } from "./AnatomyView.tsx";
@@ -19,6 +19,7 @@ import { inPlugin } from "../../audio/pluginBridge.ts";
 import { canRecordAudio, AudioClip } from "../../audio/recordAudio.ts";
 import { ipaChineseToXsampa, xsampaChineseToIpa } from "../xsampa.ts";
 import { canonicalIpa } from "../ipaAliases.ts";
+import { useSettings } from "../settings.ts";
 
 /** the segment sounding now in the current utterance */
 function soundingSegment(): string | null {
@@ -100,7 +101,8 @@ export function SpeakRight() {
   const lang = useSing((s) => s.lang);
   const setLang = useSing((s) => s.setLang);
   // kept in a store, so the plugin saves them with the project and reads them on the audio thread
-  const { text, ipa, chinese, xsampa, rate, edit } = useSpeech();
+  const { text, ipa, chinese, xsampa, rate, rateMin, rateMax, hanzi, edit } = useSpeech();
+  const hanziReference = useSettings((s) => s.hanziReference);
   const setText = (v: string) => edit({ text: v });
   const setIpa = (v: boolean) => {
     if (v) edit({ ipa: true, chinese: false, xsampa: false, ...(xsampa ? { text: xsampaChineseToIpa(text) } : {}) });
@@ -208,7 +210,7 @@ export function SpeakRight() {
       <ActionBar label="Speak" onSpace={press}>
         <PrimaryButton label="Speak" playing={speaking} busy={busy ? "Preparing…" : null} onClick={press} />
         <div className="act-slider">
-          <Slider label="Rate" value={rate} min={0.5} max={1.8} onChange={setRate} format={(v) => `${v.toFixed(2)}×`} />
+          <Slider label="Rate" value={rate} min={rateMin} max={rateMax} onChange={setRate} format={(v) => `${v.toFixed(2)}×`} />
         </div>
         {/* the plugin reads Latin script as English (other scripts by their own front ends) */}
         {!inPlugin && <LangPick value={lang} onChange={pickLang} off={ipa || chinese} />}
@@ -274,6 +276,17 @@ export function SpeakRight() {
               placeholder={xsampa ? "Type Chinese X-SAMPA with tone values, for example ni_25 xAu_^_2112" : chinese ? "Type IPA with tone values, for example ni25 xɑu̯2112" : ipa ? "Type IPA, for example ˈhɛloʊ" : inPlugin ? "One line per note" : "Type something for the voice to say"}
             />
           </div>
+          {hanziReference && (
+            <div className="say-row say-hanzi">
+              <input
+                type="text"
+                value={hanzi}
+                onChange={(e) => edit({ hanzi: e.target.value })}
+                placeholder="汉字参照（可选），例如：你好"
+                aria-label="Chinese reference characters"
+              />
+            </div>
+          )}
           <div className="say-row">
             <div className="say-read">
               <p className="transcription" aria-live="polite">
@@ -297,7 +310,7 @@ export function SpeakRight() {
           {inPlugin && <Lines />}
         </div>
       </Screen>
-      <Screen watch className="s-score" title="Gestural score">
+      <Screen className="s-score" title="Gestural score" tools={<ScoreFollowButton />}>
         <ScoreView />
       </Screen>
       <Screen watch className="s-tube" title="Tube" sub="Glottis to lips">

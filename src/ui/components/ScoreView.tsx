@@ -1,8 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { create } from "zustand";
 import { usePhosphor } from "../usePhosphor.ts";
 import { engine } from "../../audio/AudioEngine.ts";
 import { currentPlan, onPlan, type SpokenPlan } from "../speech.ts";
 import { activation, type Gesture } from "../../wasm/engine.ts";
+import { useSettings } from "../settings.ts";
 import { core, mix, TEXT, V } from "../colors.ts";
 import { beam, beamPts, blockLineH, label, LABEL_MIN, labelBlock, type LabelOpts, labelWidth, type Pt, seg, wrapLabel } from "../render/vector.ts";
 
@@ -32,6 +34,29 @@ function rowOf(g: Gesture): number {
   return -1;
 }
 
+/** Follow/zoom state for the score; the follow button in the screen header re-engages it. */
+export const useScoreView = create<{ following: boolean; setFollowing: (v: boolean) => void }>((set) => ({
+  following: true,
+  setFollowing: (following) => set({ following }),
+}));
+
+/** Small round button beside the score title: follow the playhead again. */
+export function ScoreFollowButton() {
+  const following = useScoreView((s) => s.following);
+  const setFollowing = useScoreView((s) => s.setFollowing);
+  return (
+    <button type="button" className={`score-follow${following ? " on" : ""}`} onClick={() => setFollowing(true)} aria-label="Follow playhead" title="Follow the playhead again">
+      <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+        <circle cx="10" cy="10" r="5.2" />
+        <path d="M10 1.8v3M10 15.2v3M1.8 10h3M15.2 10h3" />
+        <circle cx="10" cy="10" r="1.2" fill="currentColor" stroke="none" />
+      </svg>
+    </button>
+  );
+}
+
+const clamp01 = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
 /** current time on the plan's clock (s), or -1 when nothing is playing */
 export function planNow(sp: SpokenPlan | null): number {
   const tele = engine.latest;
@@ -41,12 +66,21 @@ export function planNow(sp: SpokenPlan | null): number {
 /** Gestural score of the current utterance (Articulatory Phonology), with a live playhead. */
 export function ScoreView() {
   const planRef = useRef<SpokenPlan | null>(currentPlan());
+  const hanziReference = useSettings((s) => s.hanziReference);
+  const following = useScoreView((s) => s.following);
+  const setFollowing = useScoreView((s) => s.setFollowing);
+  const [zoom, setZoom] = useState(1);
+  const [center, setCenter] = useState(0);
+  const drag = useRef<{ x: number; pan: boolean; zoom: number; center: number; viewW: number; plotW: number; base0: number; base1: number } | null>(null);
+  const view = useRef({ base0: 0, base1: 1, viewW: 1, center: 0, plotW: 1, zoom: 1 });
   useEffect(() => onPlan((p) => (planRef.current = p)), []);
   const ref = usePhosphor(({ ctx, w, h }) => {
     const sp = planRef.current;
+    const hanziChars = hanziReference ? sp?.hanzi ?? [] : [];
+    const hasHanzi = hanziChars.some(Boolean) && !!sp?.syllables;
     // the rows start right after the longest name
     const left = 14 + Math.max(...ROWS.map((r) => labelWidth(ctx, r.name.toUpperCase(), NAME))) + 14;
-    const right = w - 14, top = 18, bottom = h - 26;
+    const right = w - 14, top = 18, bottom = h - (hasHanzi ? 44 : 26);
     const rowH = (bottom - top) / (ROWS.length + 1);
     ROWS.forEach((r, i) => label(ctx, r.name.toUpperCase(), 14, top + rowH * (i + 0.62), { ...NAME, color: core(r.color) }));
     label(ctx, "PITCH", 14, top + rowH * (ROWS.length + 0.62), { ...NAME, color: core(V.amber) });
@@ -62,9 +96,14 @@ export function ScoreView() {
       return;
     }
     const plan = sp.plan;
-    const T0 = -0.05, T1 = plan.end + 0.15;
-    const X = (t: number) => left + ((t - T0) / (T1 - T0)) * (right - left);
+    const base0 = -0.05, base1 = plan.end + 0.15;
+    const baseW = base1 - base0;
+    const viewW = baseW / zoom;
     const now = planNow(sp);
+    const followed = following ? (now >= 0 ? clamp01(now, base0 + viewW / 2, base1 - viewW / 2) : base0 + viewW / 2) : clamp01(center, base0 + viewW / 2, base1 - viewW / 2);
+    const v0 = followed - viewW / 2, v1 = followed + viewW / 2;
+    view.current = { base0, base1, viewW, center: followed, plotW: right - left, zoom };
+    const X = (t: number) => left + ((t - v0) / viewW) * (right - left);
     const f0s: { t: number; f: number }[] = [];
     const drawnLabels: { text: string; x: number; y: number; w: number }[] = [];
     for (const g of plan.gestures) {
@@ -117,10 +156,25 @@ export function ScoreView() {
       lastRight = x + 6;
       const on = now >= s.t0 && now < s.t1;
       seg(ctx, X(s.t0), bottom + 2, X(s.t0), bottom + 6, V.blueDim, 1);
-      label(ctx, s.ipa, x, h - 8, { size: 12, color: on ? V.white : TEXT.primary, align: "center", ls: 0 });
+      label(ctx, s.ipa, x, hasHanzi ? h - 26 : h - 8, { size: 12, color: on ? V.white : TEXT.primary, align: "center", ls: 0 });
+    }
+    // the Chinese reference: a character under each syllable's span
+    if (hasHanzi && sp?.syllables) {
+      ctx.save();
+      ctx.font = '12px "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif';
+      ctx.fillStyle = V.blue;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      sp.syllables.forEach((syl, i) => {
+        const ch = hanziChars[i];
+        if (!ch) return;
+        seg(ctx, X(syl.t0), h - 21, X(syl.t1), h - 21, V.blueDim, 1);
+        ctx.fillText(ch, X((syl.t0 + syl.t1) / 2), h - 6);
+      });
+      ctx.restore();
     }
     // playhead
-    if (now >= T0 && now <= T1) {
+    if (now >= v0 && now <= v1) {
       const x = X(now);
       seg(ctx, x, top - 4, x, bottom, V.white, 1.2, { hot: true });
       const tri = new Path2D();
@@ -135,5 +189,39 @@ export function ScoreView() {
       label(ctx, timeLabel, atRight ? x - 8 : x + 8, top - 4, { size: LABEL_MIN, color: mix(V.white, "#000000", 0.2), ls: 0.12, align: atRight ? "right" : "left" });
     }
   });
-  return <canvas ref={ref} className="score-canvas" aria-label="Gestural score of the current utterance: which articulator moves, when, and how they overlap" role="img" />;
+  const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
+    const v = view.current;
+    const pan = e.ctrlKey || e.metaKey;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { x: e.clientX, pan, zoom, center: v.center, viewW: v.viewW, plotW: v.plotW, base0: v.base0, base1: v.base1 };
+    if (pan) setFollowing(false);
+  };
+  const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const d = drag.current, v = view.current;
+    if (!d || !v) return;
+    const dx = e.clientX - d.x;
+    if (d.pan) {
+      const lo = d.base0 + d.viewW / 2, hi = d.base1 - d.viewW / 2;
+      setCenter(clamp01(d.center - (dx * d.viewW) / Math.max(1, d.plotW), lo, hi));
+    } else {
+      setZoom(clamp01(d.zoom * Math.exp(dx / 180), 1, 12));
+    }
+  };
+  const onUp = () => {
+    drag.current = null;
+  };
+  return (
+    <canvas
+      ref={ref}
+      className="score-canvas"
+      aria-label="Gestural score of the current utterance: which articulator moves, when, and how they overlap"
+      role="img"
+      onPointerDown={onDown}
+      onPointerMove={onMove}
+      onPointerUp={onUp}
+      onPointerCancel={onUp}
+      onLostPointerCapture={onUp}
+    />
+  );
 }

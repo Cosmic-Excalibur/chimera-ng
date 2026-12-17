@@ -12,6 +12,7 @@ import { engine } from "../audio/AudioEngine.ts";
 import type { Gesture } from "../wasm/types.ts";
 import { ipaPhraseTexts } from "./skipped.ts";
 import { wordSpans, type WordSpan } from "./words.ts";
+import { useSettings, toneLevels } from "./settings.ts";
 
 export const g2p = new EnglishG2P();
 /** the Mandarin front end's lexicon, loaded when lyrics first have Han characters */
@@ -26,20 +27,25 @@ interface SpeechState {
   /** the text is X-SAMPA; converted to IPA before planning, shown in a code font */
   xsampa: boolean;
   rate: number;
+  /** the allowed range of the rate sliders (settings) */
+  rateMin: number;
+  rateMax: number;
+  /** Chinese characters used as a reference for the IPA syllables */
+  hanzi: string;
   /** in the plugin: the lines a note says, and the next one */
   lines: string[];
   cursor: number;
-  edit: (e: { text?: string; ipa?: boolean; chinese?: boolean; xsampa?: boolean; rate?: number }) => void;
+  edit: (e: { text?: string; ipa?: boolean; chinese?: boolean; xsampa?: boolean; rate?: number; rateMin?: number; rateMax?: number; hanzi?: string }) => void;
   setCursor: (i: number) => void;
 }
 
 const SPEECH_KEY = "chimera-ng-speech";
 
 /** The first visit opens on the Chinese tone example; the plugin's box is its project's. */
-function defaultSpeech(): { text: string; ipa: boolean; chinese: boolean; xsampa: boolean; rate: number } {
+function defaultSpeech(): { text: string; ipa: boolean; chinese: boolean; xsampa: boolean; rate: number; rateMin: number; rateMax: number; hanzi: string } {
   return inPlugin
-    ? { text: "Hello. Can you hear me?", ipa: false, chinese: false, xsampa: false, rate: 1 }
-    : { text: "ni25 xɑu̯2112", ipa: false, chinese: true, xsampa: false, rate: 1 };
+    ? { text: "Hello. Can you hear me?", ipa: false, chinese: false, xsampa: false, rate: 1, rateMin: 0.5, rateMax: 1.8, hanzi: "" }
+    : { text: "ni25 xɑu̯2112", ipa: false, chinese: true, xsampa: false, rate: 1, rateMin: 0.5, rateMax: 1.8, hanzi: "" };
 }
 
 /** The old default is replaced once so a browser that never edited it sees the new example. */
@@ -50,7 +56,7 @@ function migratedText(text: string): string {
 }
 
 /** The last text/mode/rate this browser said (Sing keeps its own the same way). */
-function keptSpeech(): { text: string; ipa: boolean; chinese: boolean; xsampa: boolean; rate: number } {
+function keptSpeech(): { text: string; ipa: boolean; chinese: boolean; xsampa: boolean; rate: number; rateMin: number; rateMax: number; hanzi: string } {
   const d = defaultSpeech();
   if (inPlugin) return d;
   try {
@@ -58,12 +64,18 @@ function keptSpeech(): { text: string; ipa: boolean; chinese: boolean; xsampa: b
     if (!k) return d;
     const xsampa = typeof k.xsampa === "boolean" ? k.xsampa : d.xsampa;
     const chinese = xsampa ? true : typeof k.chinese === "boolean" ? k.chinese : d.chinese;
+    const rateMin = typeof k.rateMin === "number" && k.rateMin >= 0.1 && k.rateMin <= 3.95 ? k.rateMin : d.rateMin;
+    const rateMax = typeof k.rateMax === "number" && k.rateMax >= 0.15 && k.rateMax <= 4 ? k.rateMax : d.rateMax;
+    const lo = Math.min(rateMin, rateMax - 0.05), hi = Math.max(rateMax, lo + 0.05);
     return {
       text: migratedText(typeof k.text === "string" ? k.text : d.text),
       ipa: xsampa ? false : chinese ? false : typeof k.ipa === "boolean" ? k.ipa : d.ipa,
       chinese,
       xsampa,
-      rate: typeof k.rate === "number" && k.rate >= 0.5 && k.rate <= 1.8 ? k.rate : d.rate,
+      rateMin: lo,
+      rateMax: hi,
+      rate: typeof k.rate === "number" && k.rate >= lo && k.rate <= hi ? k.rate : Math.min(hi, Math.max(lo, typeof k.rate === "number" ? k.rate : d.rate)),
+      hanzi: typeof k.hanzi === "string" ? k.hanzi : d.hanzi,
     };
   } catch {
     return d; // no storage here (a private window): start fresh
@@ -78,10 +90,18 @@ export const useSpeech = create<SpeechState>((set) => ({
   chinese: atLoad.chinese,
   xsampa: atLoad.xsampa,
   rate: atLoad.rate,
+  rateMin: atLoad.rateMin,
+  rateMax: atLoad.rateMax,
+  hanzi: atLoad.hanzi,
   lines: [],
   cursor: 0,
   edit: (e) => {
-    set((s) => ({ ...s, ...e, ...(e.xsampa ? { chinese: true, ipa: false } : {}) }));
+    set((s) => {
+      const rateMin = Math.min(3.95, Math.max(0.1, e.rateMin ?? s.rateMin));
+      const rateMax = Math.min(4, Math.max(0.15, e.rateMax ?? s.rateMax));
+      const lo = Math.min(rateMin, rateMax - 0.05), hi = Math.max(rateMax, lo + 0.05);
+      return { ...s, ...e, ...(e.xsampa ? { chinese: true, ipa: false } : {}), rateMin: lo, rateMax: hi, rate: Math.min(hi, Math.max(lo, e.rate ?? s.rate)) };
+    });
     // v1: the plugin's Speak is English/IPA only; do not send the web-only mode to it
     if (inPlugin) engine.pluginSpeech({ text: e.text, ipa: e.ipa, rate: e.rate });
   },
@@ -93,9 +113,9 @@ export const useSpeech = create<SpeechState>((set) => ({
 
 useSpeech.subscribe((s, p) => {
   if (inPlugin) return;
-  if (s.text === p.text && s.ipa === p.ipa && s.chinese === p.chinese && s.xsampa === p.xsampa && s.rate === p.rate) return;
+  if (s.text === p.text && s.ipa === p.ipa && s.chinese === p.chinese && s.xsampa === p.xsampa && s.rate === p.rate && s.rateMin === p.rateMin && s.rateMax === p.rateMax && s.hanzi === p.hanzi) return;
   try {
-    localStorage.setItem(SPEECH_KEY, JSON.stringify({ text: s.text, ipa: s.ipa, chinese: s.chinese, xsampa: s.xsampa, rate: s.rate }));
+    localStorage.setItem(SPEECH_KEY, JSON.stringify({ text: s.text, ipa: s.ipa, chinese: s.chinese, xsampa: s.xsampa, rate: s.rate, rateMin: s.rateMin, rateMax: s.rateMax, hanzi: s.hanzi }));
   } catch {
     // not kept: the session still works
   }
@@ -111,6 +131,8 @@ export interface SpokenPlan {
   words: WordSpan[];
   /** in the Chinese tone-IPA mode: the effective syllable spans and local tone values */
   syllables?: ToneSyllableOut[];
+  /** Chinese characters aligned with the syllables (the hanzi reference input) */
+  hanzi?: string[];
   warnings?: ToneWarning[];
 }
 
@@ -143,7 +165,8 @@ export function transcribe(phrases: { segments: Segment[]; intonation?: string }
 }
 
 export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number; englishSpeech?: boolean }): SpokenPlan {
-  const plan = planPhrases(phrases, { ...o, t0: 0 });
+  const set = useSettings.getState();
+  const plan = planPhrases(phrases, { ...o, t0: 0, vowelTransitions: set.vowelTransitions, breathyFlow: set.breathyFlow });
   const id = engine.schedule({ gestures: plan.gestures.map((g: Gesture) => ({ ...g, targets: { ...g.targets } })), segments: plan.segments, end: plan.end });
   current = { plan, offset: null, id, transcription: transcribe(phrases), words: wordSpans(phrases, plan) };
   for (const l of listeners) l(current);
@@ -152,13 +175,18 @@ export function speakPhrases(phrases: { segments: Segment[]; intonation?: "state
 
 /** The Speak box's live notice for the Chinese mode (parse + effective values; no scheduling). */
 export function checkTone(text: string, o: { body: BodyMix; rate: number; f0: number }) {
-  return toneIpaCheck(text, { body: o.body, t0: 0, f0: o.f0, rate: o.rate });
+  const set = useSettings.getState();
+  const customTones = Object.fromEntries(set.customTones.filter((t) => t.name.trim()).map((t) => [t.name, toneLevels(t)]));
+  return toneIpaCheck(text, { body: o.body, t0: 0, f0: o.f0, rate: o.rate, vowelTransitions: set.vowelTransitions, breathyFlow: set.breathyFlow, customTones });
 }
 
 /** Say Chinese tone-IPA: IPA syllables with five-level tones, groups and equal slots. */
 export function speakTone(text: string, o: { body: BodyMix; rate: number; f0: number }): SpokenPlan | null {
   if (!text.trim()) return null;
-  const made = planToneSpeech(text, { body: o.body, t0: 0, f0: o.f0, rate: o.rate });
+  const set = useSettings.getState();
+  const customTones = Object.fromEntries(set.customTones.filter((t) => t.name.trim()).map((t) => [t.name, toneLevels(t)]));
+  const made = planToneSpeech(text, { body: o.body, t0: 0, f0: o.f0, rate: o.rate, vowelTransitions: set.vowelTransitions, breathyFlow: set.breathyFlow, customTones });
+  const hanzi = Array.from(useSpeech.getState().hanzi.replace(/\s+/g, ""));
   if (!made.plan.segments.length) return null;
   const id = engine.schedule({ gestures: made.plan.gestures.map((g: Gesture) => ({ ...g, targets: { ...g.targets } })), segments: made.plan.segments, end: made.plan.end });
   current = {
@@ -167,6 +195,7 @@ export function speakTone(text: string, o: { body: BodyMix; rate: number; f0: nu
     id,
     transcription: made.transcription,
     words: made.syllables.map((s) => ({ text: s.text, t0: s.t0, t1: s.t1 })),
+    hanzi,
     syllables: made.syllables,
     warnings: made.warnings,
   };
@@ -209,13 +238,17 @@ export function speakingNow(): boolean {
 }
 
 /** The word being spoken now (null between words and once the speech is over or stopped). */
-export function spokenWordNow(): { key: string; text: string } | null {
+export function spokenWordNow(): { key: string; text: string; sub?: string } | null {
   const p = current;
   const t = engine.voiceClock();
   if (!p || p.offset === null || t === null || p.id === cutId) return null;
   const pt = t - p.offset;
   const i = p.words.findIndex((w) => pt >= w.t0 && pt < w.t1 + 0.05);
-  return i < 0 ? null : { key: `${p.id}:${i}`, text: p.words[i].text };
+  if (i < 0) return null;
+  const word = p.words[i];
+  const hz = p.hanzi?.[i];
+  if (hz && useSettings.getState().hanziReference) return { key: `${p.id}:${i}`, text: hz, sub: word.text };
+  return { key: `${p.id}:${i}`, text: word.text };
 }
 
 // ---- in the plugin: what Rust is saying

@@ -16,6 +16,7 @@ use crate::control::score::{ControlKey, Gesture, Targets};
 use crate::engine::default_f0;
 use crate::math::pow;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// Default syllable slot (s).
 pub const DEFAULT_SYLLABLE: f64 = 0.30;
@@ -84,11 +85,18 @@ pub struct ToneOptions {
     pub min_voiced: f64,
     /// a neutral-tone syllable's speed relative to a normal one (its slot is divided by this)
     pub neutral_speed: f64,
+    /// smooth vowel-to-vowel transitions (see `PlanOptions::vowel_transitions`)
+    pub vowel_transitions: Option<bool>,
+    /// 清音浊流: breathy voiced release on voiceless obstruents
+    pub breathy_flow: Option<bool>,
+    /// user-defined tone names → levels (in equal time steps); written `[name]` after a syllable
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub custom_tones: BTreeMap<String, Vec<f64>>,
 }
 
 impl Default for ToneOptions {
     fn default() -> Self {
-        ToneOptions { body: BodyMix::MALE, t0: 0.0, f0: None, rate: 1.0, syllable_dur: DEFAULT_SYLLABLE, tone_step: DEFAULT_TONE_STEP, min_voiced: 0.02, neutral_speed: DEFAULT_NEUTRAL_SPEED }
+        ToneOptions { body: BodyMix::MALE, t0: 0.0, f0: None, rate: 1.0, syllable_dur: DEFAULT_SYLLABLE, tone_step: DEFAULT_TONE_STEP, min_voiced: 0.02, neutral_speed: DEFAULT_NEUTRAL_SPEED, vowel_transitions: None, breathy_flow: None, custom_tones: BTreeMap::new() }
     }
 }
 
@@ -199,7 +207,7 @@ fn is_speed_char(c: char) -> bool {
 }
 
 fn is_wrapper(c: char) -> bool {
-    matches!(c, '[' | ']' | '/')
+    matches!(c, ']' | '/')
 }
 
 fn is_punct(c: char) -> bool {
@@ -307,7 +315,7 @@ fn close_open_groups(phrase: &mut RawPhrase, stack: &mut Vec<RawGroupNode>, kind
     }
 }
 
-fn parse(text: &str, warnings: &mut Vec<ToneWarning>) -> Vec<RawPhrase> {
+fn parse(text: &str, custom: &BTreeMap<String, Vec<f64>>, warnings: &mut Vec<ToneWarning>) -> Vec<RawPhrase> {
     let s: Vec<char> = text.chars().collect();
     let mut phrases = Vec::new();
     let mut phrase = RawPhrase::default();
@@ -317,6 +325,24 @@ fn parse(text: &str, warnings: &mut Vec<ToneWarning>) -> Vec<RawPhrase> {
     let mut i = 0;
     while i < s.len() {
         let c = s[i];
+        if c == '[' {
+            // `[name]` is a custom tone after the syllable; `[IPA]` without a matching name stays
+            // the optional wrapper it always was.
+            if let Some(close) = s[i + 1..].iter().position(|x| *x == ']') {
+                let name: String = s[i + 1..i + 1 + close].iter().collect();
+                if let Some(levels) = custom.get(&name).filter(|l| !l.is_empty()) {
+                    if !current.trim().is_empty() {
+                        finish_syllable(&mut current, Some(levels.clone()), &mut phrase, &mut stack, warnings);
+                    } else {
+                        warn(warnings, "ToneWithoutSyllable", format!("a custom tone [{name}] has no syllable before it"));
+                    }
+                    i += close + 2;
+                    continue;
+                }
+            }
+            i += 1;
+            continue;
+        }
         if is_wrapper(c) {
             i += 1;
             continue;
@@ -845,7 +871,7 @@ fn transcription(phrases: &[PhrasePlan]) -> String {
 /// Parse and plan one text. Allocates; call it off the audio thread.
 pub fn plan_tone_speech(text: &str, o: &ToneOptions) -> TonePlan {
     let mut warnings = Vec::new();
-    let mut phrases: Vec<PhrasePlan> = parse(text, &mut warnings).into_iter().map(|p| build_phrase(p, o, &mut warnings)).collect();
+    let mut phrases: Vec<PhrasePlan> = parse(text, &o.custom_tones, &mut warnings).into_iter().map(|p| build_phrase(p, o, &mut warnings)).collect();
     let f0 = o.f0.filter(|f| f.is_finite() && *f > 0.0).unwrap_or_else(|| default_f0(o.body));
     let rate = if o.rate.is_finite() && o.rate > 0.0 { o.rate } else { 1.0 };
     let tone_step = if o.tone_step.is_finite() && o.tone_step > 0.0 { o.tone_step } else { DEFAULT_TONE_STEP };
@@ -874,6 +900,8 @@ pub fn plan_tone_speech(text: &str, o: &ToneOptions) -> TonePlan {
                 tone_speech: true,
                 final_coda_hold: Some(coda_hold),
                 final_phrase: pi + 1 == n_phrases,
+                vowel_transitions: o.vowel_transitions,
+                breathy_flow: o.breathy_flow,
                 ..Default::default()
             },
         );

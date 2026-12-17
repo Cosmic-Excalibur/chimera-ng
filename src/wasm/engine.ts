@@ -197,6 +197,10 @@ export interface PlanOptions {
   sung?: boolean;
   /** contextual aspiration and weak-vowel timing for English speech or plain IPA Speak input */
   englishSpeech?: boolean;
+  /** smooth vowel-to-vowel transitions; false makes the step abrupt */
+  vowelTransitions?: boolean;
+  /** 清音浊流: breathy voiced release from voiceless stops/affricates */
+  breathyFlow?: boolean;
 }
 
 export function planUtterance(segments: Segment[], options: PlanOptions): Plan {

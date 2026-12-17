@@ -249,10 +249,20 @@ fn a_breathy_release_parts_the_folds_across_the_release_and_into_the_vowel() {
     let rest = |p: &Plan| serde_json::to_string(&p.gestures.iter().filter(|g| g.label.as_ref().is_none_or(|l| l.as_str() != "breathy")).collect::<Vec<_>>()).unwrap();
     assert_eq!(rest(&modal), rest(&soft));
     // a flag on a sound the mark does not apply to does nothing
-    for c in ["p", "s", "m", "ɦ", "l"] {
+    for c in ["s", "m", "ɦ", "l"] {
         let p = plan(&[Segment { breathy: Some(true), ..Segment::new(c) }, Segment::new("a")]);
         assert!(labelled(&p.gestures, "breathy").is_empty(), "{c}");
     }
+}
+
+#[test]
+fn a_voiceless_stop_can_have_a_breathy_release() {
+    // ʱ on a voiceless stop is the Wu-style breathy voiced release (清音浊流)
+    let segs = tokenize_ipa("pʱa");
+    assert_eq!(segs[0].breathy, Some(true));
+    let p = plan(&segs);
+    let g = labelled(&p.gestures, "breathy");
+    assert_eq!(g.len(), 1);
 }
 
 #[test]

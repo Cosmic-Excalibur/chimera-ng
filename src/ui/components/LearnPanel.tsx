@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { engine } from "../../audio/AudioEngine.ts";
 import { inPlugin } from "../../audio/pluginBridge.ts";
-import { tokenizeIpa } from "../../wasm/engine.ts";
+import { tokenizeIpa, VOWELS } from "../../wasm/engine.ts";
 import { speakPhrases, useSpeech } from "../speech.ts";
 import { useStore } from "../store.ts";
+import { canonicalIpa } from "../ipaAliases.ts";
 import { Chip, Screen } from "./Screen.tsx";
 import { Segmented, Slider } from "./Controls.tsx";
 import { TubeView } from "./TubeView.tsx";
@@ -24,7 +25,11 @@ const CONSONANTS: [string, (string | null)[][]][] = [
   ["Lateral", [[null, null], [null, null], [null, "l̪"], [null, "l"], [null, null], [null, null], [null, "ɭ"], [null, "ʎ"], [null, null], [null, null], [null, null], [null, null]]],
 ];
 /** Co-articulated and secondary-articulation consonants in the same inventory. */
-const CONSONANT_EXTRA = ["w", "ɥ", "ɫ"];
+const CONSONANT_EXTRA: { desc: string; ipa: string }[] = [
+  { desc: "labial–velar approximant", ipa: "w" },
+  { desc: "labial–palatal approximant", ipa: "ɥ" },
+  { desc: "velarized alveolar lateral", ipa: "ɫ" },
+];
 
 type AffricateRow = { place: string; voiceless?: string; voiced?: string };
 const AFFRICATES: { kind: string; rows: AffricateRow[] }[] = [
@@ -87,7 +92,7 @@ const AFFRICATES: { kind: string; rows: AffricateRow[] }[] = [
 
 type VowelCell = [string | null, string | null] | null;
 /** The IPA vowel quadrilateral: [unrounded, rounded] per cell. */
-const VOWELS: [string, VowelCell, VowelCell, VowelCell][] = [
+const VOWEL_ROWS: [string, VowelCell, VowelCell, VowelCell][] = [
   ["Close", ["i", "y"], ["ɨ", "ʉ"], ["ɯ", "u"]],
   ["Near-close", ["ɪ", "ʏ"], null, [null, "ʊ"]],
   ["Close-mid", ["e", "ø"], ["ɘ", "ɵ"], ["ɤ", "o"]],
@@ -96,14 +101,38 @@ const VOWELS: [string, VowelCell, VowelCell, VowelCell][] = [
   ["Near-open", ["æ", null], ["ɐ", null], null],
   ["Open", ["a", "ɶ"], ["ä", null], ["ɑ", "ɒ"]],
 ];
-const VOWEL_EXTRA = [
-  ["ɿ", "apical dental"],
-  ["ʅ", "apical retroflex"],
-  ["ɝ", "rhotic"],
-  ["ɚ", "rhotic"],
-  ["iᶻ", "Suzhou fricative"],
-  ["yᶻ", "Suzhou fricative"],
+const VOWEL_EXTRA: { desc: string; ipa: string }[] = [
+  { desc: "apical dental", ipa: "ɿ" },
+  { desc: "apical retroflex", ipa: "ʅ" },
+  { desc: "rounded apical dental", ipa: "ʮ" },
+  { desc: "rhotic (heard)", ipa: "ɝ" },
+  { desc: "rhotic (sofa)", ipa: "ɚ" },
+  { desc: "Mandarin back u (retracted)", ipa: "u̠" },
+  { desc: "Mandarin ong (back ʊ)", ipa: "ʊ̠" },
+  { desc: "Mandarin back a", ipa: "ɑ̠" },
+  { desc: "Finnish open front ä", ipa: "æ̞" },
+  { desc: "Finnish close back u", ipa: "u̝" },
 ];
+/** The IPA vowels the engine models; used to give Learn's vowel clicks one duration. */
+const VOWEL_SET = new Set(VOWELS.map((v) => v.ipa));
+const CONSONANT_MARKS = ["ʰ", "ʲ", "ʷ", "ˠ", "ˤ", "̃", "ʱ", "̥", "̬", "̪", "̺", "̻", "̼", "̟", "̠", "̝", "̞", "̤", "̰", "ˀ", "ʼ", "ː", "ˑ", "̚", "̩", "̯"];
+/** Length marks are deliberately absent: Learn's vowel clicks all have the same duration. */
+const VOWEL_MARKS = ["̃", "̤", "̰", "̥", "̬", "̟", "̠", "̝", "̞", "̘", "̙", "̹", "̜", "̈", "̽", "˞", "̩", "̯", "ᶻ"];
+/** Combining marks need a base to be visible; modifier letters (ʰ ʲ …) stand on their own. */
+function markDisplay(m: string): string {
+  const cp = m.codePointAt(0) ?? 0;
+  const combining = (cp >= 0x0300 && cp <= 0x036f) || (cp >= 0x1dc0 && cp <= 0x1dff) || (cp >= 0x20d0 && cp <= 0x20ff) || (cp >= 0xfe20 && cp <= 0xfe2f);
+  return combining ? `◌${m}` : m;
+}
+const MARK_TITLE: Record<string, string> = {
+  "ʰ": "aspirated", "ʲ": "palatalized", "ʷ": "labialized", "ˠ": "velarized", "ˤ": "pharyngealized",
+  "̃": "nasalized", "ʱ": "breathy voiced release", "̥": "devoiced", "̬": "voiced", "̪": "dental",
+  "̺": "apical", "̻": "laminal", "̼": "linguolabial", "̟": "advanced", "̠": "retracted", "̝": "raised",
+  "̞": "lowered", "̤": "breathy", "̰": "creaky", "ˀ": "glottalized", "ʼ": "ejective", "ː": "long",
+  "ˑ": "half-long", "̚": "unreleased", "̩": "syllabic", "̯": "non-syllabic", "̘": "ATR", "̙": "RTR",
+  "̹": "more rounded", "̜": "less rounded", "̈": "centralized", "̽": "mid-centralized", "˞": "rhoticized",
+  "ᶻ": "fricative vowel",
+};
 
 /** Click any symbol to hear it; consonants and affricates are said between two vowels. */
 function ConsonantTable(props: { vowel: string; onPad: (c: string) => void }) {
@@ -145,13 +174,18 @@ function ConsonantTable(props: { vowel: string; onPad: (c: string) => void }) {
           </tbody>
         </table>
       </div>
-      <div className="learn-extra">
-        <span>Also in the inventory:</span>
-        {CONSONANT_EXTRA.map((c) => (
-          <button key={c} className="ipa" onClick={() => props.onPad(c)} title={`Say ${c} between two ${props.vowel}s`}>
-            {c}
-          </button>
-        ))}
+      <div className="learn-inventory">
+        <h4>Also in the inventory</h4>
+        <ul>
+          {CONSONANT_EXTRA.map(({ desc, ipa }) => (
+            <li key={ipa}>
+              <span>{desc}：</span>
+              <button className="ipa" onClick={() => props.onPad(ipa)} title={`Say ${ipa} between two ${props.vowel}s`}>
+                {ipa}
+              </button>
+            </li>
+          ))}
+        </ul>
         <span className="learn-hint">Said as {props.vowel}–consonant–{props.vowel}. Click any symbol to hear it.</span>
       </div>
     </>
@@ -225,7 +259,7 @@ function VowelTable(props: { onSay: (v: string) => void }) {
             </tr>
           </thead>
           <tbody>
-            {VOWELS.map(([row, front, central, back]) => (
+            {VOWEL_ROWS.map(([row, front, central, back]) => (
               <tr key={row}>
                 <th scope="row">{row}</th>
                 {[front, central, back].map((cell, i) => (
@@ -258,13 +292,18 @@ function VowelTable(props: { onSay: (v: string) => void }) {
           </tbody>
         </table>
       </div>
-      <div className="learn-extra">
-        <span>Also in the inventory:</span>
-        {VOWEL_EXTRA.map(([v, kind]) => (
-          <button key={v} className="ipa" onClick={() => props.onSay(v)} title={`Say ${v} (${kind})`}>
-            {v}
-          </button>
-        ))}
+      <div className="learn-inventory">
+        <h4>Also in the inventory</h4>
+        <ul>
+          {VOWEL_EXTRA.map(({ desc, ipa }) => (
+            <li key={ipa}>
+              <span>{desc}：</span>
+              <button className="ipa" onClick={() => props.onSay(ipa)} title={`Say ${ipa} (${desc})`}>
+                {ipa}
+              </button>
+            </li>
+          ))}
+        </ul>
         <span className="learn-hint">unrounded • rounded; extra rows are not in the IPA quadrilateral</span>
       </div>
     </>
@@ -277,18 +316,35 @@ export function LearnRight() {
   const body = useStore((s) => s.body);
   const f0 = useStore((s) => s.source.f0);
   const rate = useSpeech((s) => s.rate);
+  const rateMin = useSpeech((s) => s.rateMin);
+  const rateMax = useSpeech((s) => s.rateMax);
   const editSpeech = useSpeech((s) => s.edit);
   const [vowel, setVowel] = useState("ɑ");
   const [chart, setChart] = useState<"consonants" | "affricates" | "vowels">("consonants");
+  const [consonantMarks, setConsonantMarks] = useState<string[]>([]);
+  const [vowelMarks, setVowelMarks] = useState<string[]>([]);
 
   const say = async (ipa: string) => {
     if (inPlugin) return engine.pluginSayIpa(ipa);
     await start();
     if (!useStore.getState().started) return;
-    speakPhrases([{ segments: tokenizeIpa(ipa), intonation: "flat" }], { body, rate, f0 });
+    const segs = tokenizeIpa(canonicalIpa(ipa)).map((s) => {
+      // Learn's plain voiceless stops are unaspirated; an explicit ʰ (or other mark) is kept.
+      // Every vowel click has the same fixed duration, so the chart's vowels can be compared.
+      const aspirated = s.aspirated ?? false;
+      const dur = VOWEL_SET.has(s.ipa) ? 0.3 : s.dur;
+      return { ...s, aspirated, dur };
+    });
+    speakPhrases([{ segments: segs, intonation: "flat" }], { body, rate, f0 });
   };
-  const onPad = (c: string) => void say(`ˈ${vowel}${c}${vowel}`);
-  const onVowel = (v: string) => void say(`ˈ${v}`);
+  const onPad = (c: string) => void say(`ˈ${vowel}${c}${consonantMarks.join("")}${vowel}`);
+  const onVowel = (v: string) => void say(`ˈ${v}${vowelMarks.join("")}`);
+  const marks = chart === "vowels" ? vowelMarks : consonantMarks;
+  const optionMarks = chart === "vowels" ? VOWEL_MARKS : CONSONANT_MARKS;
+  const toggleMark = (m: string) => {
+    const setter = chart === "vowels" ? setVowelMarks : setConsonantMarks;
+    setter((prev) => (prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m]));
+  };
 
   return (
     <div className="right right-learn">
@@ -298,7 +354,7 @@ export function LearnRight() {
           <p>The sound inventory the voice uses. Click a symbol to hear it.</p>
         </div>
         <div className="learn-rate">
-          <Slider label="Rate" value={rate} min={0.5} max={1.8} onChange={(v) => editSpeech({ rate: v })} format={(v) => `${v.toFixed(2)}×`} />
+          <Slider label="Rate" value={rate} min={rateMin} max={rateMax} onChange={(v) => editSpeech({ rate: v })} format={(v) => `${v.toFixed(2)}×`} />
         </div>
       </header>
       <div className="learn-nav">
@@ -322,6 +378,14 @@ export function LearnRight() {
             ))}
           </div>
         )}
+      </div>
+      <div className="learn-marks" role="group" aria-label="Diacritics">
+        <span>Diacritics</span>
+        {optionMarks.map((m) => (
+          <button key={m} type="button" className={`mark-chip${marks.includes(m) ? " on" : ""}`} aria-pressed={marks.includes(m)} title={MARK_TITLE[m] ?? m} onClick={() => toggleMark(m)}>
+            {markDisplay(m)}
+          </button>
+        ))}
       </div>
       {chart === "consonants" && (
         <Screen className="learn-screen" title="Consonants" sub="Pulmonic. Voiceless · voiced.">
