@@ -17,6 +17,7 @@ import { SpeakRight, speechInfo, speechSlots, speechWords } from "./components/S
 import { BestiaryRight } from "./components/BestiaryPanel.tsx";
 import { LearnRight } from "./components/LearnPanel.tsx";
 import { SettingsRight } from "./components/SettingsPanel.tsx";
+import { GridResize } from "./components/GridResize.tsx";
 import { CreatureView } from "./components/CreatureView.tsx";
 import { BeatboxRight, BeatOverlay, beatInfo, beatSlots } from "./components/BeatboxPanel.tsx";
 import { SingRight, singInfo, singWords } from "./components/SingPanel.tsx";
@@ -297,6 +298,7 @@ function Wall() {
         <LeftScreen />
         {mode === "play" ? <PlayRight /> : mode === "speak" ? <SpeakRight /> : mode === "sing" ? <SingRight /> : mode === "beatbox" ? <BeatboxRight /> : mode === "learn" ? <LearnRight /> : mode === "settings" ? <SettingsRight /> : <BestiaryRight />}
       </main>
+      <GridResize mode={mode} />
       {inPlugin && <ResizeGrip />}
     </div>
   );

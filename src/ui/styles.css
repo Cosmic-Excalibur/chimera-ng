@@ -3724,3 +3724,60 @@ html.in-browser .resize-grip {
     min-height: 560px;
   }
 }
+
+/* ---------- resizable wall: grips in the gaps between screens */
+.wall,
+.right {
+  position: relative;
+}
+
+.grid-resize-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.grid-grip {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  background: transparent;
+}
+
+.grid-grip.vertical {
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.grid-grip.horizontal {
+  height: 8px;
+  cursor: ns-resize;
+}
+
+.grid-grip::after {
+  content: "";
+  position: absolute;
+  background: transparent;
+  transition: background 120ms;
+}
+
+.grid-grip.vertical::after {
+  left: 3px;
+  top: 16%;
+  bottom: 16%;
+  width: 2px;
+}
+
+.grid-grip.horizontal::after {
+  top: 3px;
+  left: 16%;
+  right: 16%;
+  height: 2px;
+}
+
+.grid-grip:hover::after,
+.grid-grip:active::after {
+  background: var(--blue);
+  box-shadow: 0 0 5px rgba(79, 182, 242, 0.6);
+}
