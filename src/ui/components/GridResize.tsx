@@ -124,7 +124,14 @@ export function GridResize({ mode }: { mode: string }) {
             next[i - 1] += delta;
             next[i] -= delta;
             const total = next.reduce((a, b) => a + b, 0);
-            parent.style.gridTemplateRows = next.map((n) => `minmax(0, ${(n / total) * 1000}fr)`).join(" ");
+            // Learn's head/nav/marks/tube rows are content-sized; after a resize they must still
+            // re-coordinate when switching chart tabs (the marks row grows when consonants replace
+            // vowels) or the diacritics buttons overlap the chart below. Its chart is the one
+            // explicit minmax(0, 1fr) scroll row.
+            const learn = parent.classList.contains("right-learn");
+            parent.style.gridTemplateRows = next
+                .map((n, k) => `minmax(${learn && k !== 3 ? "min-content" : "0"}, ${(n / total) * 1000}fr)`)
+                .join(" ");
           }
           place();
         };

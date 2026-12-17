@@ -10,7 +10,7 @@ use super::durations::{SegInfo, speech_durations};
 use super::inventory::{Glottal, Manner, PhonemeDef, Voicing, dental_closure, phoneme};
 use super::syllables::is_english_onset;
 use super::{Intonation, Plan, PlannedSegment, Segment};
-use crate::anatomy::human::{ArticKey, ArticPatch, BodyMix, BodyName, NEUTRAL};
+use crate::anatomy::human::{ArticKey, ArticPatch, BodyMix, BodyName, NEUTRAL, rest_tip};
 use crate::control::score::{ControlKey, Gesture, Targets};
 use crate::math::{js_max, js_min, js_round};
 use serde::{Deserialize, Serialize};
@@ -213,16 +213,26 @@ fn preset_vowel_artic(ipa: &str, body: BodyName) -> Option<ArticPatch> {
             out.set(k, x);
         }
     }
-    // a rhotic's tip is raised and curled back, not resting behind the teeth: without its
-    // calibrated position the tip stayed down and /ɝ/'s F3 sat ~15–20 % high (weakly rhotic). The
-    // apical vowels are made with the tongue tip, at the place of the sibilant before them (ʅ
-    // curled, ɿ not): their tip is part of the vowel too
-    if v.artic.get(ArticKey::TtCurl).unwrap_or(0.0) > 0.05 || ipa == "ɿ" {
-        if let Some(x) = v.artic.get(ArticKey::TtX) {
+    // A vowel's tip normally follows the jaw/tongue body (tip_free replaces the target tip with
+    // rest_tip); only vowels whose calibrated tip is deliberately elsewhere keep it: rhotics
+    // (curled back), ʅ/ʯ, and the apical vowels ɿ/ʮ. Derive this from the table rather than
+    // hard-coding ɿ so a newly added apical vowel is picked up too.
+    let jaw = v.artic.get(ArticKey::Jaw).unwrap_or(NEUTRAL.jaw);
+    let tbx = v.artic.get(ArticKey::TbX).unwrap_or(NEUTRAL.tb_x);
+    let tby = v.artic.get(ArticKey::TbY).unwrap_or(NEUTRAL.tb_y);
+    let rest = rest_tip(jaw, tbx, tby);
+    let tipx = v.artic.get(ArticKey::TtX);
+    let tipy = v.artic.get(ArticKey::TtY);
+    let tip_is_explicit = v.artic.get(ArticKey::TtCurl).unwrap_or(0.0) > 0.05
+        || matches!((tipx, tipy), (Some(x), Some(y)) if (x - rest.x).abs() > 0.05 || (y - rest.y).abs() > 0.05);
+    if tip_is_explicit {
+        // The old code set ttY from ttX: ɿ/ʅ/rhotics were not merely uncurled, their tip was
+        // lowered to the x coordinate and the apical vowels disappeared behind the teeth.
+        if let Some(x) = tipx {
             out.set(ArticKey::TtX, x);
         }
-        if let Some(x) = v.artic.get(ArticKey::TtY) {
-            out.set(ArticKey::TtY, x);
+        if let Some(y) = tipy {
+            out.set(ArticKey::TtY, y);
         }
     }
     Some(out)
