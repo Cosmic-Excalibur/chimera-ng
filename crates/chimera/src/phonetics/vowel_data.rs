@@ -59,8 +59,8 @@ pub static VOWELS: &[VowelRef] = &[
     vref("ɝ", "heard", [474.0, 1379.0, 1710.0], Some([523.0, 1588.0, 1929.0]), Some([586.0, 1719.0, 2143.0]), true, 0.45, 0.5),
     vref("y", "Fr. tu", [300.0, 1800.0, 2150.0], None, None, true, 0.0, 0.0),
     // The rounded apical vowels: ɿ/ʅ with the lips rounded and protruded instead of spread. They are
-    // not [y]/[u] (the tongue tip keeps the dental/retroflex constriction); calibration pins the
-    // tip to s/ʂ and the lips to y/u, and fits the body to these central-high references.
+    // not [y]/[u]. Calibration derives them from ɿ/ʅ so the tongue-tip, body, jaw, root and larynx
+    // stay the base vowel's; only the lips switch to y/u. These are display references.
     vref("ʮ", "Mandarin rounded apical dental", [360.0, 1250.0, 2550.0], None, None, true, 0.0, 0.45),
     vref("ʯ", "Mandarin rounded apical retroflex", [400.0, 1350.0, 2000.0], None, None, true, 0.05, 0.55),
     vref("ø", "Fr. peu", [390.0, 1550.0, 2250.0], None, None, true, 0.3, 0.1),
@@ -117,7 +117,8 @@ pub static VOWELS: &[VowelRef] = &[
     vref("ɜ", "open-mid central unrounded", [600.0, 1450.0, 2550.0], None, None, false, 0.55, 0.5),
     vref("ɞ", "open-mid central rounded", [600.0, 1250.0, 2400.0], None, None, true, 0.55, 0.5),
     vref("ɶ", "open front rounded", [700.0, 1550.0, 2500.0], None, None, true, 1.0, 0.05),
-    // the rhotic schwa has the same quality as stressed ɝ; the planner expands ɚ to ɝ, but the
+    // the rhotic schwa has the same quality as stressed ɝ (the symbols encode stress, not vowel
+    // quality); calibration copies ɝ's target and the planner expands ɚ to ɝ, but the
     // tokenizer/`has_sound` check needs the entry too
     vref("ɚ", "letter (rhotic schwa)", [474.0, 1379.0, 1710.0], Some([523.0, 1588.0, 1929.0]), Some([586.0, 1719.0, 2143.0]), true, 0.45, 0.5),
 ];

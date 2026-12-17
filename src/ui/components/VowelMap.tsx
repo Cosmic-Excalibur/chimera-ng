@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePhosphor } from "../usePhosphor.ts";
 import { engine } from "../../audio/AudioEngine.ts";
 import { useStore } from "../store.ts";
@@ -17,25 +17,33 @@ import { nearestVowel } from "./AnatomyView.tsx";
 export function VowelMap() {
   const model = useModel();
   const dragging = useRef(false);
+  /** wheel zoom: centre in base-range fractions (0..1), and the zoom factor */
+  const [view, setView] = useState({ zoom: 1, u: 0.5, v: 0.5 });
   const range = () => {
     const b = useStore.getState().body;
     const at = (male: number, female: number, child: number) => blendLog(b, { male, female, child });
     return { f1: [at(230, 280, 300), at(950, 1150, 1250)], f2: [at(700, 800, 900), at(2700, 3200, 3500)] };
   };
+  const viewBounds = () => {
+    const s = 1 / view.zoom;
+    return { s, u0: Math.min(1 - s, Math.max(0, view.u - s / 2)), v0: Math.min(1 - s, Math.max(0, view.v - s / 2)) };
+  };
   const toXY = (F1: number, F2: number, w: number, h: number) => {
     const r = range();
     const pad = 18;
-    const x = pad + ((Math.log(r.f2[1]) - Math.log(F2)) / (Math.log(r.f2[1]) - Math.log(r.f2[0]))) * (w - 2 * pad);
-    const y = pad + ((Math.log(F1) - Math.log(r.f1[0])) / (Math.log(r.f1[1]) - Math.log(r.f1[0]))) * (h - 2 * pad);
-    return { x, y };
+    const { s, u0, v0 } = viewBounds();
+    const baseU = (Math.log(r.f2[1]) - Math.log(F2)) / (Math.log(r.f2[1]) - Math.log(r.f2[0]));
+    const baseV = (Math.log(F1) - Math.log(r.f1[0])) / (Math.log(r.f1[1]) - Math.log(r.f1[0]));
+    return { x: pad + ((baseU - u0) / s) * (w - 2 * pad), y: pad + ((baseV - v0) / s) * (h - 2 * pad) };
   };
   const fromXY = (x: number, y: number, w: number, h: number) => {
     const r = range();
     const pad = 18;
-    const u = Math.min(1, Math.max(0, (x - pad) / (w - 2 * pad)));
-    const v = Math.min(1, Math.max(0, (y - pad) / (h - 2 * pad)));
-    const F2 = Math.exp(Math.log(r.f2[1]) - u * (Math.log(r.f2[1]) - Math.log(r.f2[0])));
-    const F1 = Math.exp(Math.log(r.f1[0]) + v * (Math.log(r.f1[1]) - Math.log(r.f1[0])));
+    const { s, u0, v0 } = viewBounds();
+    const baseU = u0 + Math.min(1, Math.max(0, (x - pad) / (w - 2 * pad))) * s;
+    const baseV = v0 + Math.min(1, Math.max(0, (y - pad) / (h - 2 * pad))) * s;
+    const F2 = Math.exp(Math.log(r.f2[1]) - baseU * (Math.log(r.f2[1]) - Math.log(r.f2[0])));
+    const F1 = Math.exp(Math.log(r.f1[0]) + baseV * (Math.log(r.f1[1]) - Math.log(r.f1[0])));
     return { F1, F2 };
   };
   /** recent (F1, F2) of the live tract, so the trail survives resizes and fades out */
@@ -82,11 +90,36 @@ export function VowelMap() {
     useStore.getState().setArtic(m.articForFormants(F1, F2), true);
   };
 
+  // React's onWheel is passive; attach natively so wheel zoom does not scroll the page.
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = c.getBoundingClientRect();
+      const pad = 18;
+      const localU = Math.min(1, Math.max(0, (e.clientX - rect.left - pad) / (rect.width - 2 * pad)));
+      const localV = Math.min(1, Math.max(0, (e.clientY - rect.top - pad) / (rect.height - 2 * pad)));
+      setView((prev) => {
+        const zoom = Math.min(8, Math.max(1, prev.zoom * Math.exp(-e.deltaY * 0.0015)));
+        const s = 1 / prev.zoom, s2 = 1 / zoom;
+        const u0 = Math.min(1 - s, Math.max(0, prev.u - s / 2)), v0 = Math.min(1 - s, Math.max(0, prev.v - s / 2));
+        const baseU = u0 + localU * s, baseV = v0 + localV * s;
+        const center = (base: number, local: number, sNext: number) => Math.min(1 - sNext / 2, Math.max(sNext / 2, base - local * sNext + sNext / 2));
+        return { zoom, u: center(baseU, localU, s2), v: center(baseV, localV, s2) };
+      });
+    };
+    c.addEventListener("wheel", onWheel, { passive: false });
+    return () => c.removeEventListener("wheel", onWheel);
+  }, [ref]);
+
   return (
     <canvas
       ref={ref}
       className="vowel-map"
+      data-zoom={view.zoom.toFixed(2)}
       onPointerDown={(e) => {
+        e.preventDefault();
         dragging.current = true;
         (e.target as Element).setPointerCapture(e.pointerId);
         apply(e);
@@ -94,7 +127,7 @@ export function VowelMap() {
       onPointerMove={(e) => dragging.current && apply(e)}
       onPointerUp={() => (dragging.current = false)}
       onPointerCancel={() => (dragging.current = false)}
-      aria-label="Vowel map. Drag to morph between vowels."
+      aria-label="Vowel map. Drag to morph between vowels; scroll to zoom."
       role="slider"
       aria-valuetext="vowel position"
     />

@@ -108,7 +108,7 @@ fn they_sing_steady_and_periodic_on_every_body_and_at_a_low_sample_rate() {
 }
 
 #[test]
-fn rounded_apical_vowels_keep_the_tip_and_round_the_lips() {
+fn rounded_apical_vowels_keep_the_base_tongue_and_round_the_lips() {
     let segs = tokenize_ipa("ʮʯ");
     assert_eq!(segs.iter().map(|s| s.ipa.as_str()).collect::<Vec<_>>(), ["ʮ", "ʯ"]);
     let t = vowel_table();
@@ -124,6 +124,13 @@ fn rounded_apical_vowels_keep_the_tip_and_round_the_lips() {
             assert!(g(a, ArticKey::LipProt) > 0.5, "{name} {v}: not rounded");
             assert!(g(a, ArticKey::LipWidth) <= g(lips, ArticKey::LipWidth) + 0.05, "{name} {v}: lips not narrowed");
             assert!((g(a, ArticKey::LipProt) - g(lips, ArticKey::LipProt)).abs() < 0.05, "{name} {v}: lips not from {lips_of}");
+            // ʮ is a rounded ɿ and ʯ a rounded ʅ: the tongue, jaw, root and larynx must be the
+            // base vowel's, not independently refitted body positions (which looked like u/y).
+            let base = if v == "ʮ" { "ɿ" } else { "ʅ" };
+            let b = &t[name][base].artic;
+            for k in [ArticKey::TbX, ArticKey::TbY, ArticKey::Jaw, ArticKey::Root, ArticKey::Larynx, ArticKey::TtX, ArticKey::TtY, ArticKey::TtCurl] {
+                assert!((g(a, k) - g(b, k)).abs() < 1e-6, "{name} {v}: {k:?} differs from {base}");
+            }
         }
     }
 }

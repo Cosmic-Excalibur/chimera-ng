@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { engine } from "../../audio/AudioEngine.ts";
 import { inPlugin } from "../../audio/pluginBridge.ts";
 import { tokenizeIpa, VOWELS } from "../../wasm/engine.ts";
@@ -165,7 +165,7 @@ function ConsonantTable(props: { vowel: string; onPad: (c: string) => void }) {
                   <td key={i}>
                     {pair.map((sym, j) =>
                       sym ? (
-                        <button key={j} className="ipa" onClick={() => props.onPad(sym)} title="Say it between two vowels">
+                        <button key={j} className="ipa" data-description={`${j === 0 ? "voiceless" : "voiced"} ${PLACES[i].toLowerCase()} ${manner.toLowerCase()}`} onClick={() => props.onPad(sym)} title="Say it between two vowels">
                           {sym}
                         </button>
                       ) : (
@@ -185,7 +185,7 @@ function ConsonantTable(props: { vowel: string; onPad: (c: string) => void }) {
           {CONSONANT_EXTRA.map(({ desc, ipa }) => (
             <li key={ipa}>
               <span>{desc}：</span>
-              <button className="ipa" onClick={() => props.onPad(ipa)} title={`Say ${ipa} between two ${props.vowel}s`}>
+              <button className="ipa" data-description={desc} onClick={() => props.onPad(ipa)} title={`Say ${ipa} between two ${props.vowel}s`}>
                 {ipa}
               </button>
             </li>
@@ -236,7 +236,7 @@ function AffricateGroup(props: { group: { kind: string; rows: AffricateRow[] }; 
           {[row.voiceless, row.voiced].map((sym, i) => (
             <td key={i}>
               {sym ? (
-                <button className="ipa" onClick={() => props.onPad(sym)} title="Say it between two vowels">
+                <button className="ipa" data-description={`${i === 0 ? "voiceless" : "voiced"} ${row.place.replace(/\s*\(.*\)$/, "").toLowerCase()} ${group.kind.toLowerCase()} affricate`} onClick={() => props.onPad(sym)} title="Say it between two vowels">
                   {sym}
                 </button>
               ) : (
@@ -272,7 +272,7 @@ function VowelTable(props: { onSay: (v: string) => void }) {
                     {cell ? (
                       <span className="vowel-pair">
                         {cell[0] ? (
-                          <button className="ipa" onClick={() => props.onSay(cell[0] as string)} title="Say this vowel">
+                          <button className="ipa" data-description={`${row.toLowerCase()} ${["front", "central", "back"][i]} unrounded vowel`} onClick={() => props.onSay(cell[0] as string)} title="Say this vowel">
                             {cell[0]}
                           </button>
                         ) : (
@@ -280,7 +280,7 @@ function VowelTable(props: { onSay: (v: string) => void }) {
                         )}
                         {cell[0] && cell[1] && <span className="vowel-dot" aria-hidden="true">•</span>}
                         {cell[1] ? (
-                          <button className="ipa" onClick={() => props.onSay(cell[1] as string)} title="Say this vowel">
+                          <button className="ipa" data-description={`${row.toLowerCase()} ${["front", "central", "back"][i]} rounded vowel`} onClick={() => props.onSay(cell[1] as string)} title="Say this vowel">
                             {cell[1]}
                           </button>
                         ) : (
@@ -303,7 +303,7 @@ function VowelTable(props: { onSay: (v: string) => void }) {
           {VOWEL_EXTRA.map(({ desc, ipa }) => (
             <li key={ipa}>
               <span>{desc}：</span>
-              <button className="ipa" onClick={() => props.onSay(ipa)} title={`Say ${ipa} (${desc})`}>
+              <button className="ipa" data-description={desc} onClick={() => props.onSay(ipa)} title={`Say ${ipa} (${desc})`}>
                 {ipa}
               </button>
             </li>
@@ -328,6 +328,61 @@ export function LearnRight() {
   const [chart, setChart] = useState<"consonants" | "affricates" | "vowels">("consonants");
   const [consonantMarks, setConsonantMarks] = useState<string[]>([]);
   const [vowelMarks, setVowelMarks] = useState<string[]>([]);
+  const [copyMenu, setCopyMenu] = useState<{ x: number; y: number; symbol: string; description: string } | null>(null);
+  const copyMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!copyMenu) return;
+    const close = (e: Event) => {
+      if (e.type === "pointerdown" && copyMenuRef.current?.contains(e.target as Node)) return;
+      setCopyMenu(null);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setCopyMenu(null);
+    };
+    document.addEventListener("pointerdown", close, true);
+    document.addEventListener("keydown", key);
+    document.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", close, true);
+      document.removeEventListener("keydown", key);
+      document.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [copyMenu]);
+
+  const copySymbol = async () => {
+    if (!copyMenu) return;
+    const text = copyMenu.symbol;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch { /* clipboard unavailable */ }
+      ta.remove();
+    }
+    setCopyMenu(null);
+  };
+
+  const onSymbolContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = (e.target as Element).closest<HTMLElement>("button.ipa, button.mark-chip");
+    if (!target) return;
+    e.preventDefault();
+    const symbol = target.dataset.symbol ?? target.textContent?.trim() ?? "";
+    if (!symbol) return;
+    setCopyMenu({
+      x: Math.min(e.clientX, Math.max(0, window.innerWidth - 260)),
+      y: Math.min(e.clientY, Math.max(0, window.innerHeight - 78)),
+      symbol,
+      description: target.dataset.description ?? target.title ?? "",
+    });
+  };
 
   const say = async (ipa: string) => {
     if (inPlugin) return engine.pluginSayIpa(ipa);
@@ -352,7 +407,7 @@ export function LearnRight() {
   };
 
   return (
-    <div className="right right-learn">
+    <div className="right right-learn" onContextMenu={onSymbolContextMenu}>
       <header className="learn-head">
         <div>
           <h1>Learn</h1>
@@ -387,7 +442,7 @@ export function LearnRight() {
       <div className="learn-marks" role="group" aria-label="Diacritics">
         <span>Diacritics</span>
         {optionMarks.map((m) => (
-          <button key={m} type="button" className={`mark-chip${marks.includes(m) ? " on" : ""}`} aria-pressed={marks.includes(m)} title={MARK_TITLE[m] ?? m} onClick={() => toggleMark(m)}>
+          <button key={m} type="button" className={`mark-chip${marks.includes(m) ? " on" : ""}`} data-symbol={m} data-description={MARK_TITLE[m] ?? m} aria-pressed={marks.includes(m)} title={MARK_TITLE[m] ?? m} onClick={() => toggleMark(m)}>
             {markDisplay(m)}
           </button>
         ))}
@@ -419,6 +474,18 @@ export function LearnRight() {
       <Screen watch className="s-folds" title="Vocal folds" sub="Slowed 100×">
         <Stroboscope />
       </Screen>
+      {copyMenu && (
+        <div
+          ref={copyMenuRef}
+          className="learn-copy-menu"
+          role="menu"
+          style={{ left: copyMenu.x, top: copyMenu.y }}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <div className="learn-copy-desc">{copyMenu.description}</div>
+          <button type="button" role="menuitem" onClick={() => void copySymbol()}>复制</button>
+        </div>
+      )}
     </div>
   );
 }

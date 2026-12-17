@@ -204,6 +204,7 @@ export function ScoreView() {
   });
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return;
+    e.preventDefault();
     const v = view.current;
     const pan = e.ctrlKey || e.metaKey;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -224,10 +225,23 @@ export function ScoreView() {
   const onUp = () => {
     drag.current = null;
   };
+  // React's onWheel is passive; attach natively so wheel zoom does not scroll the page.
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      setZoom((z) => clamp01(z * Math.exp(-e.deltaY * 0.0015), 1, 12));
+    };
+    c.addEventListener("wheel", onWheel, { passive: false });
+    return () => c.removeEventListener("wheel", onWheel);
+  }, [ref]);
+
   return (
     <canvas
       ref={ref}
       className="score-canvas"
+      data-zoom={zoom.toFixed(2)}
       aria-label="Gestural score of the current utterance: which articulator moves, when, and how they overlap"
       role="img"
       onPointerDown={onDown}

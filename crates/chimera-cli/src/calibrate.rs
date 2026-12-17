@@ -194,6 +194,11 @@ pub fn vowels(a: &[String]) -> Result<(), String> {
         let mut y_lips: Option<[f64; 3]> = None;
         let mut u_lips: Option<[f64; 3]> = None;
         for vw in VOWELS {
+            // rounded apical vowels are derived from their unrounded base in a pass below: the
+            // tongue-tip and body stay exactly ɿ/ʅ's, only the lips round
+            if matches!(vw.ipa, "ʮ" | "ʯ" | "ɚ") {
+                continue;
+            }
             if missing_only && table.iter().any(|(k, _)| k == vw.ipa) {
                 // an [i] kept from the file still gives the apical vowels its lips: without them
                 // a missing ɿ or ʅ was fitted unpinned, with no word of it
@@ -402,6 +407,101 @@ pub fn vowels(a: &[String]) -> Result<(), String> {
                 fixed(a.larynx, 2),
                 fixed(a.tt_curl, 2)
             );
+        }
+        // The rounded apical vowels are not independent formant fits: ʮ is ɿ with rounded lips
+        // (y's lip posture), and ʯ is ʅ with u's. Keeping the base's tongue body, jaw, root and
+        // larynx makes the face's tongue identical to ɿ/ʅ; the lips are the only difference.
+        for (target, base, rounded) in [("ʮ", "ɿ", "y"), ("ʯ", "ʅ", "u")] {
+            let Some(vw) = VOWELS.iter().find(|v| v.ipa == target) else { continue };
+            let Some(base9) = solved_posture(&table, base) else { continue };
+            let Some(rounded9) = solved_posture(&table, rounded) else { continue };
+            let base_lips = [base9[3], base9[4], base9[5]];
+            let Some(mut pinned) = apical(base, bname, Some(base_lips)) else { continue };
+            (pinned.lip_ap, pinned.lip_prot, pinned.lip_width) = (rounded9[3], rounded9[4], rounded9[5]);
+            let a = to_artic(&base9, Some(&pinned));
+            let (f, _) = formants(&mut air, &freqs, &a);
+            let t: [f64; 3] = match bname {
+                "male" => vw.male,
+                "female" => vw.female,
+                _ => vw.child,
+            };
+            let err = [0usize, 1, 2].map(|i| match f.get(i) {
+                Some(&fi) if fi != 0.0 && !fi.is_nan() => (100.0 * (fi - t[i])) / t[i],
+                _ => f64::NAN,
+            });
+            let nums = |xs: &mut dyn Iterator<Item = f64>| Json::Arr(xs.map(Json::Num).collect());
+            table.retain(|(k, _)| k != target);
+            table.push((
+                target.to_string(),
+                Json::Obj(vec![
+                    (
+                        "artic".into(),
+                        Json::Obj(
+                            [
+                                ("tbX", a.tb_x), ("tbY", a.tb_y), ("jaw", a.jaw), ("lipAp", a.lip_ap),
+                                ("lipProt", a.lip_prot), ("lipWidth", a.lip_width), ("root", a.root),
+                                ("larynx", a.larynx), ("ttX", a.tt_x), ("ttY", a.tt_y), ("ttCurl", a.tt_curl),
+                            ]
+                            .iter()
+                            .map(|(k, x)| (k.to_string(), Json::Num(round3(*x))))
+                            .collect(),
+                        ),
+                    ),
+                    ("formants".into(), nums(&mut f.iter().take(4).map(|&x| js_round(x)))),
+                    ("target".into(), nums(&mut t.iter().map(|&x| js_round(x)))),
+                    ("err".into(), nums(&mut err.iter().map(|&e| js_round(e * 10.0) / 10.0))),
+                ]),
+            ));
+            println!(
+                "{} {} = {} + {}-lips  F={}  T={}  err%={}",
+                pad_end(bname, 6),
+                pad_end(target, 2),
+                base,
+                rounded,
+                f.iter().take(3).map(|x| pad_start(&fixed(*x, 0), 5)).collect::<String>(),
+                t.iter().map(|x| pad_start(&fixed(*x, 0), 5)).collect::<String>(),
+                err.iter().map(|e| pad_start(&fixed(*e, 1), 6)).collect::<String>(),
+            );
+        }
+        // The rhotic schwa is the same vowel quality as stressed ɝ (only English stress differs);
+        // derive its target from ɝ so the table does not carry a separate fitting artefact.
+        if let Some(vw) = VOWELS.iter().find(|v| v.ipa == "ɚ")
+            && let Some(base9) = solved_posture(&table, "ɝ")
+        {
+            let a = to_artic(&base9, None);
+            let (f, _) = formants(&mut air, &freqs, &a);
+            let t: [f64; 3] = match bname {
+                "male" => vw.male,
+                "female" => vw.female,
+                _ => vw.child,
+            };
+            let err = [0usize, 1, 2].map(|i| match f.get(i) {
+                Some(&fi) if fi != 0.0 && !fi.is_nan() => (100.0 * (fi - t[i])) / t[i],
+                _ => f64::NAN,
+            });
+            let nums = |xs: &mut dyn Iterator<Item = f64>| Json::Arr(xs.map(Json::Num).collect());
+            table.retain(|(k, _)| k != "ɚ");
+            table.push((
+                "ɚ".to_string(),
+                Json::Obj(vec![
+                    (
+                        "artic".into(),
+                        Json::Obj(
+                            [
+                                ("tbX", a.tb_x), ("tbY", a.tb_y), ("jaw", a.jaw), ("lipAp", a.lip_ap),
+                                ("lipProt", a.lip_prot), ("lipWidth", a.lip_width), ("root", a.root),
+                                ("larynx", a.larynx), ("ttX", a.tt_x), ("ttY", a.tt_y), ("ttCurl", a.tt_curl),
+                            ]
+                            .iter()
+                            .map(|(k, x)| (k.to_string(), Json::Num(round3(*x))))
+                            .collect(),
+                        ),
+                    ),
+                    ("formants".into(), nums(&mut f.iter().take(4).map(|&x| js_round(x)))),
+                    ("target".into(), nums(&mut t.iter().map(|&x| js_round(x)))),
+                    ("err".into(), nums(&mut err.iter().map(|&e| js_round(e * 10.0) / 10.0))),
+                ]),
+            ));
         }
         results.set(bname, Json::Obj(table));
     }

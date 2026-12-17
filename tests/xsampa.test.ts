@@ -25,6 +25,9 @@ describe("X-SAMPA", () => {
   test("diacritics, tie bars, length and stress", () => {
     expect(xsampaToIpa("a~")).toBe("a\u0303");
     expect(xsampaToIpa("k_h")).toBe("kʰ");
+    expect(xsampaToIpa("k_t")).toBe("kʱ");
+    expect(ipaToXsampa("a̤")).toBe("a_t");
+    expect(ipaToXsampa("kʱ")).toBe("k_t");
     expect(xsampaToIpa("a:")).toBe("aː");
     expect(xsampaToIpa("a:\\")).toBe("aˑ");
     expect(xsampaToIpa("t_s")).toBe("ts");
@@ -67,6 +70,14 @@ describe("X-SAMPA", () => {
   test("general IPA to X-SAMPA", () => {
     expect(ipaToXsampa("ˈhɛloʊ")).toBe('"hEloU');
     expect(ipaToXsampa("ȵi")).toBe("n^i");
+  });
+
+  test("new lateral and trilled affricates have compositional X-SAMPA", () => {
+    for (const ipa of ["c𝼆", "k𝼄", "kʟ̝̊", "tɻ̝̊", "ɖ𝼅", "ʈꞎ", "ʈɽ̊"]) {
+      const xs = ipaToXsampa(ipa);
+      expect(/^[\x20-\x7e]+$/.test(xs)).toBe(true);
+      expect(xsampaToIpa(xs)).toBe(ipa);
+    }
   });
 
   test("clicks", () => {

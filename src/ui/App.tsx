@@ -297,7 +297,7 @@ export function App() {
 function Wall() {
   const mode = useStore((s) => s.mode);
   return (
-    <div className={`app text-colors mode-${mode}${inPlugin ? " in-plugin" : ""}`}>
+    <div className={`app text-colors mode-${mode}${inPlugin ? " in-plugin" : ""}`} onDragStart={(e) => e.preventDefault()}>
       <TopBar />
       <main className={`wall wall-${mode}`}>
         <LeftScreen />

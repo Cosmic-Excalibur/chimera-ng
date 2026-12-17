@@ -40,6 +40,10 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["H\\", "ʜ"], ["<\\", "ʢ"], ["X", "χ"], ["R", "ʁ"], ["R\\", "ʀ"],
   ["g", "g"], ["k", "k"], ["g_<", "ɠ"],
   ["c", "c"], ["t^", "ȶ"], ["d^", "ȡ"], ["l^", "ȴ"], [">\\", "ʡ"],
+  // newer lateral/trilled affricates without a 1995 single-letter code: their compositional
+  // X-SAMPA (wiki's L_0 / L\_0 / K\` / l`_r_0 forms, with the stop in front)
+  ["cL_0", "c𝼆"], ["kL\\_0", "k𝼄"], ["kL\\_r_0", "kʟ̝̊"], ["tr\\_r_0", "tɻ̝̊"],
+  ["d\\`K\\`", "ɖ𝼅"], ["t\\`l\\`_r_0", "ʈꞎ"], ["t\\`r\\`_0", "ʈɽ̊"],
   // ---- clicks and the lateral flap ----
   ["O\\`", "ʘ"], ["|\\`", "ǀ"], ["!\\`", "ǃ"], ["=\\`", "ǂ"], ["|\\|\\`", "ǁ"],
   ["5", "ɫ"],
@@ -55,7 +59,7 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["_N", "̼"], ["_d", "̪"], ["_a", "̺"], ["_m", "̻"],
   ["_+", "̟"], ["_-", "̠"], ["_r", "̝"], ["_o", "̞"],
   // ---- diacritics: phonation ----
-  ["_t", "̤"], ["_0", "̥"], ["_v", "̬"], ["_k", "̰"], ["_x", "̽"],
+  ["_t", "ʱ"], ["_t", "̤"], ["_0", "̥"], ["_v", "̬"], ["_k", "̰"], ["_x", "̽"],
   ["_h", "ʰ"], ["_n", "ⁿ"], ["_l", "ˡ"], ["_}", "̚"],
   // ---- diacritics: rounding, syllabicity, co-articulation, tongue root ----
   ["_w", "ʷ"], ["_O", "̹"], ["_c", "̜"],
@@ -88,7 +92,14 @@ export function xsampaToIpa(input: string): string {
     const rest = input.slice(i);
     const hit = SORTED.find(([k]) => k.length > 0 && rest.startsWith(k));
     if (hit) {
-      out += hit[1];
+      // `_t` is one X-SAMPA breathy-voice code; IPA writes it as the combining diaeresis below
+      // after a vowel (`a̤`) and as the modifier letter ʱ after a consonant (`bʱ`).
+      if (hit[0] === "_t") {
+        const base = [...out].reverse().find((c) => !/[\s/\[\]|.,]/u.test(c) && !/[\p{M}ːˑˈˌ˥˦˧˨˩]/u.test(c));
+        out += base && "iyɨʉɯuɪʏʊeøɘɵɤoəɛœɜɞʌɔæɐaɶɑɒɝɚɿʅʮʯ".includes(base) ? "̤" : "ʱ";
+      } else {
+        out += hit[1];
+      }
       i += hit[0].length;
       continue;
     }
@@ -177,7 +188,14 @@ function normalizeTone(tone: string): string {
   for (let i = 0; i < s.length; ) {
     const hit = XSAMPA_TONES.find(([k]) => s.startsWith(k, i));
     if (hit) {
-      out += hit[1];
+      // `_t` is one X-SAMPA breathy-voice code; IPA writes it as the combining diaeresis below
+      // after a vowel (`a̤`) and as the modifier letter ʱ after a consonant (`bʱ`).
+      if (hit[0] === "_t") {
+        const base = [...out].reverse().find((c) => !/[\s/\[\]|.,]/u.test(c) && !/[\p{M}ːˑˈˌ˥˦˧˨˩]/u.test(c));
+        out += base && "iyɨʉɯuɪʏʊeøɘɵɤoəɛœɜɞʌɔæɐaɶɑɒɝɚɿʅʮʯ".includes(base) ? "̤" : "ʱ";
+      } else {
+        out += hit[1];
+      }
       i += hit[0].length;
       continue;
     }

@@ -24,6 +24,15 @@ export function GridResize({ mode }: { mode: string }) {
         const cs = getComputedStyle(parent);
         return { cols: parse(cs.gridTemplateColumns), rows: parse(cs.gridTemplateRows), gapC: parseFloat(cs.columnGap) || 0, gapR: parseFloat(cs.rowGap) || 0 };
       };
+      /** The browser's min-content height of each row, measured synchronously and put back. */
+      const measureRowMins = () => {
+        const { rows } = tracks();
+        const saved = parent.style.gridTemplateRows;
+        parent.style.gridTemplateRows = rows.map(() => "min-content").join(" ");
+        const measured = parse(getComputedStyle(parent).gridTemplateRows);
+        parent.style.gridTemplateRows = saved;
+        return measured;
+      };
       const place = () => {
         const { cols, rows, gapC, gapR } = tracks();
         const rect = parent.getBoundingClientRect();
@@ -75,30 +84,47 @@ export function GridResize({ mode }: { mode: string }) {
         const { cols, rows } = tracks();
         const startX = e.clientX, startY = e.clientY;
         const isWall = parent.classList.contains("wall");
-        const minCol = isWall ? 260 : 130;
-        const minRow = 70;
+        const minColBase = isWall ? 260 : 130;
+        const minRowBase = 70;
+        // The CSS tracks already have their own minima (min-content / auto). Setting all tracks to
+        // plain fr would let the browser's auto minimum move the other boxes whenever this box
+        // cannot shrink, and would make a short row (Learn's headline/nav/marks) jump to 70px.
+        // Measure each row's real minimum (Learn's chart is an explicit minmax(0, 1fr) scroller,
+        // which gets the 70px floor) and write explicit zero-min fr tracks so nothing can push the
+        // grid taller.
+        const measured = measureRowMins();
+        const rowMin = rows.map((r, i) => {
+          // Learn's chart is an explicit minmax(0, 1fr) scroll area: its content min (645 px)
+          // is the table inside the scroller, not a floor. Give it a readable 70 px floor.
+          if (parent.classList.contains("right-learn") && i === 3) return Math.min(minRowBase, r);
+          // Every other row is auto/min-content: its real floor is the content minimum, even when
+          // that is below 70 px (Learn's marks row is 25 px). Artificially raising it to 70 made
+          // the row impossible to drag back to its original height.
+          return Math.min(r, measured[i] ?? 0);
+        });
+        const colMin = cols.map((c) => Math.min(c, minColBase));
         const move = (ev: PointerEvent) => {
           if (grip.vertical) {
             const i = grip.index;
             const dx = ev.clientX - startX;
-            const lo = minCol - cols[i - 1], hi = cols[i] - minCol;
+            const lo = Math.min(0, colMin[i - 1] - cols[i - 1]), hi = Math.max(0, cols[i] - colMin[i]);
             const delta = Math.max(lo, Math.min(hi, dx));
             const next = cols.slice();
             next[i - 1] += delta;
             next[i] -= delta;
             const total = next.reduce((a, b) => a + b, 0);
             // fr equal to the current pixel sizes keeps the responsive share after a window resize
-            parent.style.gridTemplateColumns = next.map((n) => `${(n / total) * 1000}fr`).join(" ");
+            parent.style.gridTemplateColumns = next.map((n) => `minmax(0, ${(n / total) * 1000}fr)`).join(" ");
           } else {
             const i = grip.index;
             const dy = ev.clientY - startY;
-            const lo = minRow - rows[i - 1], hi = rows[i] - minRow;
+            const lo = Math.min(0, rowMin[i - 1] - rows[i - 1]), hi = Math.max(0, rows[i] - rowMin[i]);
             const delta = Math.max(lo, Math.min(hi, dy));
             const next = rows.slice();
             next[i - 1] += delta;
             next[i] -= delta;
             const total = next.reduce((a, b) => a + b, 0);
-            parent.style.gridTemplateRows = next.map((n) => `${(n / total) * 1000}fr`).join(" ");
+            parent.style.gridTemplateRows = next.map((n) => `minmax(0, ${(n / total) * 1000}fr)`).join(" ");
           }
           place();
         };

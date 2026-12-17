@@ -68,6 +68,7 @@ export function BodyPad() {
       title={`${bodyLabel(body)} — drag between male, female and child; arrow keys step`}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
+        e.preventDefault();
         (e.currentTarget as Element).setPointerCapture(e.pointerId);
         drag.current = { id: e.pointerId, at: useStore.getState().body };
         move(at(e));
