@@ -311,7 +311,7 @@ fn extra_affricates() -> Vec<PhonemeDef> {
 static BASE: LazyLock<Vec<PhonemeDef>> = LazyLock::new(base);
 static EXTRA: LazyLock<Vec<PhonemeDef>> = LazyLock::new(extra_affricates);
 static CAL: LazyLock<CalTable> = LazyLock::new(|| serde_json::from_str(include_str!("consonantTargets.generated.json")).expect("consonantTargets.generated.json"));
-static SYMBOLS: LazyLock<Vec<&'static str>> = LazyLock::new(|| BASE.iter().map(|p| p.ipa).collect());
+static SYMBOLS: LazyLock<Vec<&'static str>> = LazyLock::new(|| BASE.iter().chain(EXTRA.iter()).map(|p| p.ipa).collect());
 
 /// Parse the tables now (so nothing initialises lazily on the audio thread).
 pub fn init() {
