@@ -54,10 +54,10 @@ fn long_vowels_and_geminates_keep_length_in_speech() {
         &p.iter().map(|ph| chimera::phonetics::planner::PhraseInput { segments: ph.segments.clone(), intonation: Some(ph.intonation), pause: Some(ph.pause) }).collect::<Vec<_>>(),
         &PlanOptions { body: BodyMix::from("female"), t0: 0.0, ..Default::default() },
     );
-    // Opening diphthongs expand to i+ɛ, u̝+ɔ, y+œ in speech
+    // Opening diphthongs expand to exactly their IPA vowels: i+e, ʊ+ɔ, y+œ.
     let planned: Vec<&str> = plan.segments.iter().map(|s| s.ipa.as_str()).collect();
-    assert!(planned.windows(2).any(|w| w == ["i", "ɛ"]), "{planned:?}");
-    assert!(planned.windows(2).any(|w| w == ["u̝", "ɔ"]), "{planned:?}");
+    assert!(planned.windows(2).any(|w| w == ["i", "e"]), "{planned:?}");
+    assert!(planned.windows(2).any(|w| w == ["ʊ", "ɔ"]), "{planned:?}");
     assert!(planned.windows(2).any(|w| w == ["y", "œ"]), "{planned:?}");
 }
 
@@ -217,8 +217,8 @@ fn finnish_lyrics_plan_as_a_song_with_balanced_opening_diphthongs() {
 
     let notes: Vec<SungNote> = syls.into_iter().map(|syl| SungNote { midi: 64.0, beats: 0.5, syl }).collect();
     let plan = plan_song(&notes, &SongOptions { body: BodyMix::from("female"), bpm: 80.0, t0: 0.25, vibrato: 30.0 });
-    // `kier` planned as i (~104ms) + ɛ (~156ms), both well above MIN_VOWEL!
-    let pair = plan.segments.windows(2).find(|w| w[0].ipa == "i" && w[1].ipa == "ɛ").expect("ie diphthong");
+    // `kier` planned as i (~104ms) + e (~156ms), both well above MIN_VOWEL!
+    let pair = plan.segments.windows(2).find(|w| w[0].ipa == "i" && w[1].ipa == "e").expect("ie diphthong");
     assert!(pair[0].t1 - pair[0].t0 > 0.08);
     assert!(pair[1].t1 - pair[1].t0 > 0.12);
 }

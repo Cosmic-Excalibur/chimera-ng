@@ -6,6 +6,13 @@ use chimera::phonetics::tone_ipa::{ToneOptions, plan_tone_speech};
 
 #[test]
 fn yangzhou_and_nanchang_you_expand() {
+    // Diphthongs expand to exactly the vowels written, never a substituted offglide.
+    assert_eq!(expand("eɪ"), Some(&["e", "ɪ"][..]));
+    assert_eq!(expand("oʊ"), Some(&["o", "ʊ"][..]));
+    assert_eq!(expand("ie"), Some(&["i", "e"][..]));
+    assert_eq!(expand("ʊɔ"), Some(&["ʊ", "ɔ"][..]));
+    assert_eq!(expand("ueɪ"), Some(&["u", "e", "ɪ"][..]));
+    assert_eq!(expand("u̠eɪ"), Some(&["u̠", "e", "ɪ"][..]));
     assert_eq!(expand("iu"), Some(&["i", "u"][..]));
     assert_eq!(expand("iɤɯ"), Some(&["i", "ɤ", "ɯ"][..]));
     assert!(is_rising("iu") && is_rising("iɤɯ"));

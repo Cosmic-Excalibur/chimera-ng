@@ -70,21 +70,20 @@ pub fn vowel_table() -> &'static VowelTable {
     T.get_or_init(|| serde_json::from_str(include_str!("vowelTargets.generated.json")).expect("vowelTargets.generated.json"))
 }
 
-/// Diphthongs and r-coloured vowels expand to vowel sequences. American /eɪ oʊ/ glide toward
-/// [i u] (Hillenbrand et al. 1995: /e/ F2 rises ~150 Hz, /o/ F1 falls with F2 steady); with
-/// [ɪ ʊ] as targets they barely moved (/e/ and /ɪ/ share F2) and sounded like the steady
-/// [eː oː] of Indian English. The other offglides undershoot toward [ɪ ʊ].
+/// Diphthongs and r-coloured vowels expand to their exact IPA vowel components. Nothing here
+/// substitutes a different vowel quality for the one written: if a stronger or weaker glide is
+/// wanted, write that glide in the IPA (for example `ei` instead of `eɪ`).
 pub fn expand(ipa: &str) -> Option<&'static [&'static str]> {
     Some(match ipa {
         "aɪ" => &["a", "ɪ"],
         "aʊ" => &["a", "ʊ"],
         "ɔɪ" => &["ɔ", "ɪ"],
-        "eɪ" => &["e", "i"],
-        "oʊ" => &["o", "u"],
-        // Finnish opening diphthongs (non-rising: both halves sing inside the note, targeting
-        // mid-open [ɛ ɔ œ] so the jaw visibly opens from [i u̝ y]; `ʊɔ` avoids Mandarin's rising `uɔ`)
-        "ie" => &["i", "ɛ"],
-        "ʊɔ" => &["u̝", "ɔ"],
+        "eɪ" => &["e", "ɪ"],
+        "oʊ" => &["o", "ʊ"],
+        // Finnish opening diphthongs (non-rising: both halves sing inside the note); the targets
+        // stay exactly the written vowels, so `ie` is i+e and `ʊɔ` is ʊ+ɔ.
+        "ie" => &["i", "e"],
+        "ʊɔ" => &["ʊ", "ɔ"],
         "yœ" => &["y", "œ"],
         // Finnish closing/front diphthongs with calibrated Finnish endpoints
         "ɑ̠i" => &["ɑ̠", "i"],
@@ -105,7 +104,6 @@ pub fn expand(ipa: &str) -> Option<&'static [&'static str]> {
         // these entries let the planner expand it into calibrated vowels.
         "iu" => &["i", "u"],
         "iɤɯ" => &["i", "ɤ", "ɯ"],
-        "ɚ" => &["ɝ"],
         // rising diphthongs: a short close glide into the main vowel (Mandarin's medials: 话 ua,
         // 天 iɛ, 学 yɛ), written as one nucleus so the glide sings on the beat, inside the note
         "ia" => &["i", "a"],
@@ -128,7 +126,7 @@ pub fn expand(ipa: &str) -> Option<&'static [&'static str]> {
         "u̠ɑ" => &["u̠", "ɑ"],
         "u̠ə" => &["u̠", "ə"],
         "u̠aɪ" => &["u̠", "a", "ɪ"],
-        "u̠eɪ" => &["u̠", "e", "i"],
+        "u̠eɪ" => &["u̠", "e", "ɪ"],
         // and Mandarin's ʊ (ong, and the off-glide of ao ou iao iou, Zee & Lee: F2 ~730 where English /ʊ/ has ~1120)
         "iʊ̠" => &["i", "ʊ̠"],
         "aʊ̠" => &["a", "ʊ̠"],
@@ -141,7 +139,7 @@ pub fn expand(ipa: &str) -> Option<&'static [&'static str]> {
         "iaʊ" => &["i", "a", "ʊ"],
         "iəʊ" => &["i", "ə", "ʊ"],
         "uaɪ" => &["u", "a", "ɪ"],
-        "ueɪ" => &["u", "e", "i"],
+        "ueɪ" => &["u", "e", "ɪ"],
         _ => return None,
     })
 }

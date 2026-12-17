@@ -203,10 +203,11 @@ export function ScoreView() {
     }
   });
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 && e.button !== 2) return;
     e.preventDefault();
     const v = view.current;
-    const pan = e.ctrlKey || e.metaKey;
+    // right-drag, or left-drag with ctrl/meta, pans the time view; plain left-drag zooms.
+    const pan = e.button === 2 || e.ctrlKey || e.metaKey;
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { x: e.clientX, pan, zoom, center: v.center, viewW: v.viewW, plotW: v.plotW, base0: v.base0, base1: v.base1 };
     if (pan) setFollowing(false);
@@ -249,6 +250,7 @@ export function ScoreView() {
       onPointerUp={onUp}
       onPointerCancel={onUp}
       onLostPointerCapture={onUp}
+      onContextMenu={(e) => e.preventDefault()}
     />
   );
 }
