@@ -83,6 +83,10 @@ pub struct PhonemeDef {
     /// affricate: the fricative release
     #[serde(skip_serializing_if = "Option::is_none")]
     pub release: Option<&'static str>,
+    /// affricate: a trilled release even when the release letter is a flap (ʈɽ̊, ɖɽ: ɽ is a flap on
+    /// its own, but the release in these two affricates is a trill)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub release_trill: bool,
     /// glottal-only segments
     #[serde(skip_serializing_if = "Option::is_none")]
     pub glottal: Option<Glottal>,
@@ -109,7 +113,7 @@ fn tg(a: Tg, b: Tg) -> ArticPatch {
 
 #[allow(clippy::too_many_arguments)]
 fn c(ipa: &'static str, name: &'static str, manner: Manner, voicing: Voicing, place: &'static str, targets: ArticPatch, dominant: &'static [ArticKey], dur: f64) -> PhonemeDef {
-    PhonemeDef { ipa, name, manner, voicing, place, targets, dominant, nasal: None, dur, area: None, cal_key: None, release: None, glottal: None }
+    PhonemeDef { ipa, name, manner, voicing, place, targets, dominant, nasal: None, dur, area: None, cal_key: None, release: None, release_trill: false, glottal: None }
 }
 
 impl PhonemeDef {
@@ -124,6 +128,10 @@ impl PhonemeDef {
     }
     fn rel(mut self, r: &'static str) -> Self {
         self.release = Some(r);
+        self
+    }
+    fn trill_release(mut self) -> Self {
+        self.release_trill = true;
         self
     }
     fn glot(mut self, g: Glottal) -> Self {
@@ -284,8 +292,8 @@ fn extra_affricates() -> Vec<PhonemeDef> {
         c("bʙ", "voiced bilabial trilled affricate", M::Affricate, Voiced, "bilabial", t(BILABIAL), &LIPS, 0.12).rel("ʙ"),
         c("tr̥", "voiceless alveolar trilled affricate", M::Affricate, Voiceless, "alveolar", t(ALV_STOP), &TIP, 0.14).rel("r"),
         c("dr", "voiced alveolar trilled affricate", M::Affricate, Voiced, "alveolar", t(ALV_STOP), &TIP, 0.12).rel("r"),
-        c("ʈɽ̊", "voiceless retroflex trilled affricate", M::Affricate, Voiceless, "retroflex", t(RETRO_STOP), TIP_CURL, 0.14).rel("ɽ"),
-        c("ɖɽ", "voiced retroflex trilled affricate", M::Affricate, Voiced, "retroflex", t(RETRO_STOP), TIP_CURL, 0.12).rel("ɽ"),
+        c("ʈɽ̊", "voiceless retroflex trilled affricate", M::Affricate, Voiceless, "retroflex", t(RETRO_STOP), TIP_CURL, 0.14).rel("ɽ").trill_release(),
+        c("ɖɽ", "voiced retroflex trilled affricate", M::Affricate, Voiced, "retroflex", t(RETRO_STOP), TIP_CURL, 0.12).rel("ɽ").trill_release(),
         c("ʡʜ", "voiceless epiglottal trilled affricate", M::Affricate, Voiceless, "epiglottal", epi(), &[Root, TbX, TbY], 0.14).rel("ʜ"),
         c("ʡʢ", "voiced epiglottal trilled affricate", M::Affricate, Voiced, "epiglottal", epi(), &[Root, TbX, TbY], 0.12).rel("ʢ"),
         // the epiglottal trills used by the affricates above (and available on their own)

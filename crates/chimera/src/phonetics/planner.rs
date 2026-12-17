@@ -904,10 +904,11 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
                     && let Some(rel) = def.release.and_then(|r| phoneme(r, body))
                 {
                     let start = js_max(t0, split - 0.015);
-                    if rel.manner == Manner::Trill {
-                        // A trilled release (tr, dr, pʙ, ...) is not a held trill target: give it the
-                        // same driven strikes as a standalone trill, so the articulator really
-                        // leaves and re-contacts the place while the affricate's release lasts.
+                    if rel.manner == Manner::Trill || def.release_trill {
+                        // A trilled release (tr, dr, pʙ, ...; ʈɽ̊/ɖɽ, whose release letter ɽ is a flap
+                        // on its own but whose affricate release is a trill) is not a held trill
+                        // target: give it the same driven strikes as a standalone trill, so the
+                        // articulator really leaves and re-contacts while the release lasts.
                         let release = js_max(0.0, t1 - start);
                         let n = js_max(2.0, js_round(release * TRILL_HZ));
                         let mut k = 0.0;
