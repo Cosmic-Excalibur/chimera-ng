@@ -1,5 +1,5 @@
-//! Learn's Trilled affricate row: the release is a trill (or a flap), so it must be driven as
-//! strikes, not held as a single trill target.
+//! Trilled affricates: their releases are driven as real strikes, and every affricate pair's
+//! voiceless/voiced pole agrees with its inventory and planned glottal folds.
 use chimera::anatomy::human::BodyMix;
 use chimera::phonetics::inventory::{phoneme, Voicing};
 use chimera::phonetics::ipa::tokenize_ipa;
@@ -15,16 +15,21 @@ fn trilled_affricates_drive_a_real_trill_release() {
 }
 
 #[test]
-fn trilled_affricate_pairs_have_the_right_voicing() {
+fn affricate_pairs_have_the_right_voicing() {
     // The release letter is often the same for both pair members (r, ʙ, ɽ); the affricate's
     // closure and folds decide the voice. Audit both the inventory and the planned folds.
     let pairs = [
-        ("pʙ̥", "bʙ"),
-        ("t̪ʙ̥", "d̪ʙ"),
-        ("t̪r̥", "d̪r"),
-        ("tr̥", "dr"),
-        ("ʈɽ̊", "ɖɽ"),
-        ("ʡʜ", "ʡʢ"),
+        // sibilant
+        ("t̪s̪", "d̪z̪"), ("ts", "dz"), ("tʃ", "dʒ"), ("tɕ", "dʑ"), ("tʂ", "dʐ"),
+        // non-sibilant
+        ("pɸ", "bβ"), ("pf", "bv"), ("t̪θ", "d̪ð"), ("tɻ̝̊", "dɻ̝"), ("cç", "ɟʝ"),
+        ("kx", "gɣ"), ("qχ", "ɢʁ"), ("ʡħ", "ʡʕ"),
+        // lateral
+        ("tɬ", "dɮ"), ("ʈꞎ", "ɖ𝼅"), ("c𝼆", "ɟʎ̝"), ("k𝼄", "gʟ̝"),
+        // trilled
+        ("pʙ̥", "bʙ"), ("t̪ʙ̥", "d̪ʙ"), ("t̪r̥", "d̪r"), ("tr̥", "dr"), ("ʈɽ̊", "ɖɽ"), ("ʡʜ", "ʡʢ"),
+        // heterorganic
+        ("ps", "bz"), ("pʃ", "bʒ"), ("ks", "gz"), ("kʃ", "gʒ"),
     ];
     for (vl, vd) in pairs {
         assert_eq!(phoneme(vl, BodyMix::MALE).unwrap().voicing, Voicing::Voiceless, "{vl}");
