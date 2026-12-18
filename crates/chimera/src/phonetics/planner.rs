@@ -939,7 +939,7 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
             let release = if def.manner == Manner::Affricate { t0 + dur * AFFRICATE_CLOSURE } else { release_t };
             // Expand only once the closure is seating and stop before the release: drawing air
             // through a still-open (or just-opening) closure is a noise source at both edges.
-            gestures.push(Gesture::new(t0 + 0.01, js_max(t0 + 0.02, release - 0.02), 0.015, 0.015, 6.0, Targets::default()).label("voiced closure"));
+            gestures.push(Gesture::new(t0 + 0.01, js_max(t0 + 0.02, release - 0.03), 0.015, 0.015, 6.0, Targets::default()).label("voiced closure"));
         }
         // nasality: the velum lowers in anticipation (into the preceding vowel, as in English). The
         // port opens about 37 ms before the span and seals about 29 ms after it, as its lag isn't
