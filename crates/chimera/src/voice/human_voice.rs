@@ -57,6 +57,13 @@ fn effort_at(pressure: f64) -> f64 {
     clamp((pressure.abs() - 2.2) / 10.0, 0.0, 1.0)
 }
 
+/// Active supraglottal expansion during a voiced oral closure (cm³/s, total). A closed mouth cannot
+/// vent the air, so without expansion the supraglottal pressure equalises the lung pressure within
+/// ~20 ms and the voice bar dies. Real speakers enlarge the supraglottal cavity (larynx lowering,
+/// pharyngeal/cheek expansion); this is that expansion in the network, applied only while the
+/// vocal folds are adducted and an oral closure is complete.
+const VOICED_CLOSURE_EXPANSION: f64 = 800.0;
+
 /// `Partial<VoiceSource>`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -215,6 +222,8 @@ pub struct HumanVoice {
     gate_target: f64,
     /// time left (s) during which a release of the gate follows the score's own breath ramp
     score_breath_hold: f64,
+    /// active supraglottal expansion while a voiced oral closure is held (cm³/s)
+    cavity_sink: f64,
     p_lung: f64,
     /// lung pressure applied this sample, ramped toward `p_lung` across the control block
     p_lung_now: f64,
@@ -286,6 +295,7 @@ impl HumanVoice {
             gate: 0.0,
             gate_target: 0.0,
             score_breath_hold: 0.0,
+            cavity_sink: 0.0,
             p_lung: 0.0,
             p_lung_now: 0.0,
             p_lung_step: 0.0,
@@ -447,6 +457,15 @@ impl HumanVoice {
                 // takes beyond the lower airways' own, a passive R_dc + R·s/(s + ωc)
                 self.lung_flow += lung_coef * (net.u[lung_port] - self.lung_flow);
                 net.set_fixed_pressure(lungs, self.p_lung_now + lung_excess * self.lung_flow);
+                if self.cavity_sink > 0.0 {
+                    let per = self.cavity_sink / (n_ph + n_or) as f64;
+                    for k in ph_first..ph_first + n_ph {
+                        net.ext_flow[k] -= per;
+                    }
+                    for k in or_first..or_first + n_or {
+                        net.ext_flow[k] -= per;
+                    }
+                }
                 let a = self.glottis.next(net.p[sub_node] - net.p[supra]);
                 net.set_port_area(gp, a);
                 let y = net.step();
@@ -566,6 +585,25 @@ impl HumanVoice {
             let x = self.artic.x;
             self.airway.reapply(&x);
         }
+        // A voiced oral closure: folds adducted, no forced glottal closure, velum shut, oral tract
+        // sealed. Expand the cavity a little so the folds keep a pressure drop and a voice bar.
+        let ph_first = self.airway.pharynx.first_node();
+        let or_first = self.airway.oral.first_node();
+        let n_ph = self.airway.n_ph;
+        let n_or = self.airway.n_or;
+        let mut min_area = f64::MAX;
+        for k in ph_first..ph_first + n_ph {
+            min_area = min_area.min(self.airway.net.area[k]);
+        }
+        for k in or_first..or_first + n_or {
+            min_area = min_area.min(self.airway.net.area[k]);
+        }
+        let velum_open = self.airway.net.port_area[self.airway.velum_port] > 0.05;
+        let adducted = self.glottis.params.abduction < 0.05 && self.glottis.params.closure < 0.5;
+        let voiced_closure = self.score.active_at(self.clock).any(|g| g.label_str() == "voiced closure");
+        let target = if self.gate > 0.05 && voiced_closure && adducted && !velum_open && min_area < 0.06 { VOICED_CLOSURE_EXPANSION } else { 0.0 };
+        let coef = 1.0 - exp(-dt / 0.012);
+        self.cavity_sink += (target - self.cavity_sink) * coef;
         self.airway.net.begin_block(self.ctrl_every);
         self.ctrl_counter = self.ctrl_every as i64;
         // breath: fast attack, slower release; a speaking score breathes on its own

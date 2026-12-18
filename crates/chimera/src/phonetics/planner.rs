@@ -932,6 +932,13 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
             Manner::Fricative | Manner::Approximant | Manner::Lateral => add_oral(&def.targets, t0, t1, 1.3, def.ipa),
             Manner::Glottal | Manner::Vowel => {}
         }
+        // A voiced stop/affricate has a voiced closure: mark it so the voice can expand the
+        // supraglottal cavity and keep a voice bar while the mouth is shut. The gesture has no
+        // articulatory target of its own; the expansion is the speaker's cavity enlargement.
+        if def.voicing == Voicing::Voiced && matches!(def.manner, Manner::Stop | Manner::Affricate) {
+            let end = if def.manner == Manner::Affricate { t0 + dur * AFFRICATE_CLOSURE } else { release_t };
+            gestures.push(Gesture::new(t0 - 0.01, end, 0.02, 0.015, 6.0, Targets::default()).label("voiced closure"));
+        }
         // nasality: the velum lowers in anticipation (into the preceding vowel, as in English). The
         // port opens about 37 ms before the span and seals about 29 ms after it, as its lag isn't
         // compensated. 0.45 cm² is ample for the murmur. Before a voiced stop it seals about 44 ms
