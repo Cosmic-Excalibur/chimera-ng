@@ -224,6 +224,12 @@ pub struct HumanVoice {
     score_breath_hold: f64,
     /// active supraglottal expansion while a voiced oral closure is held (cm³/s)
     cavity_sink: f64,
+    /// the noise gains without any closure hiss gating
+    base_glottis_noise: f64,
+    base_constriction_noise: f64,
+    base_teeth_noise: f64,
+    /// smoothed supraglottal pressure (dyn/cm²) used to keep the closure expansion above ambient
+    p_supra_sm: f64,
     /// smooth gate and one-pole low-pass for the closed-mouth voice bar (its radiation is dull)
     bar_gate: f64,
     bar_lp: f64,
@@ -301,6 +307,10 @@ impl HumanVoice {
             gate_target: 0.0,
             score_breath_hold: 0.0,
             cavity_sink: 0.0,
+            base_glottis_noise: 0.0,
+            base_constriction_noise: 0.0,
+            base_teeth_noise: 0.0,
+            p_supra_sm: 0.0,
             bar_gate: 0.0,
             bar_lp: 0.0,
             bar_lp2: 0.0,
@@ -354,6 +364,9 @@ impl HumanVoice {
             0.875 + 0.125 * (sc - 0.9) / 0.1
         };
         v.apply_source();
+        v.base_glottis_noise = v.airway.noise_gain.glottis;
+        v.base_constriction_noise = v.airway.noise_gain.constriction;
+        v.base_teeth_noise = v.airway.noise_gain.teeth;
         v
     }
 
@@ -619,10 +632,19 @@ impl HumanVoice {
         let velum_open = self.airway.net.port_area[self.airway.velum_port] > 0.05;
         let adducted = self.glottis.params.abduction < 0.05 && self.glottis.params.closure < 0.5;
         let voiced_closure = self.score.active_at(self.clock).any(|g| g.label_str() == "voiced closure");
-        let target = if self.gate > 0.05 && voiced_closure && adducted && !velum_open && min_area < 0.02 { VOICED_CLOSURE_EXPANSION } else { 0.0 };
-        let coef = 1.0 - exp(-dt / 0.012);
+        self.p_supra_sm += (self.airway.net.p[ph_first] - self.p_supra_sm) * (1.0 - exp(-dt / 0.004));
+        // Never draw the sealed cavity below ambient pressure: that suction is heard as a velar
+        // noise at the closure edges and leaves no pressure for the release burst.
+        let target = if self.gate > 0.05 && voiced_closure && adducted && !velum_open && min_area < 0.02 && self.p_supra_sm > 0.0 { VOICED_CLOSURE_EXPANSION } else { 0.0 };
+        let coef = 1.0 - exp(-dt / 0.003);
         self.cavity_sink += (target - self.cavity_sink) * coef;
-        let bar_target = if self.gate > 0.05 && !velum_open && min_area < 0.12 && self.glottis.voicing > 0.05 { 1.0 } else { 0.0 };
+        let quiet_closure = self.score.active_at(self.clock).any(|g| g.label_str() == "quiet closure");
+        let noise_factor = if quiet_closure { 0.05 } else { 1.0 };
+        self.airway.noise_gain.glottis = self.base_glottis_noise * noise_factor;
+        self.airway.noise_gain.constriction = self.base_constriction_noise * noise_factor;
+        self.airway.noise_gain.teeth = self.base_teeth_noise * noise_factor;
+        let bar_off = self.score.active_at(self.clock).any(|g| g.label_str() == "bar off");
+        let bar_target = if !bar_off && self.gate > 0.05 && !velum_open && min_area < 0.12 && self.glottis.voicing > 0.05 { 1.0 } else { 0.0 };
         let bar_tau = if bar_target > self.bar_gate { 0.004 } else { 0.008 };
         self.bar_gate += (bar_target - self.bar_gate) * (1.0 - exp(-dt / bar_tau));
         self.airway.net.begin_block(self.ctrl_every);
@@ -652,6 +674,7 @@ impl HumanVoice {
         crate::airway::network::tiny(&mut self.lim_env);
         crate::airway::network::tiny(&mut self.lung_flow);
         crate::airway::network::tiny(&mut self.cavity_sink);
+        crate::airway::network::tiny(&mut self.p_supra_sm);
         crate::airway::network::tiny(&mut self.bar_gate);
         crate::airway::network::tiny(&mut self.bar_lp);
         crate::airway::network::tiny(&mut self.bar_lp2);
@@ -714,7 +737,7 @@ impl HumanVoice {
     /// see `AirwayNetwork::flush_tiny`).
     pub fn denormal_states(&self) -> usize {
         use crate::airway::network::is_denormal;
-        let own = [self.gate, self.dc_x, self.dc_y, self.lim_env, self.p_lung_now, self.lung_flow, self.cavity_sink, self.bar_gate, self.bar_lp, self.bar_lp2];
+        let own = [self.gate, self.dc_x, self.dc_y, self.lim_env, self.p_lung_now, self.lung_flow, self.cavity_sink, self.p_supra_sm, self.bar_gate, self.bar_lp, self.bar_lp2];
         let artic = ArticKey::ALL.iter().filter(|k| is_denormal(self.artic.x.get(**k))).count() + self.artic.v.iter().filter(|v| is_denormal(**v)).count();
         self.airway.net.denormal_states() + self.glottis.denormal_states() + own.iter().filter(|x| is_denormal(**x)).count() + self.flow_sm.iter().filter(|x| is_denormal(**x)).count() + artic
     }
