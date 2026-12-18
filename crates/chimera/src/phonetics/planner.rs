@@ -939,18 +939,7 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
             let release = if def.manner == Manner::Affricate { t0 + dur * AFFRICATE_CLOSURE } else { release_t };
             // Expand only once the closure is seating and stop before the release: drawing air
             // through a still-open (or just-opening) closure is a noise source at both edges.
-            let bar_off = js_max(t0 + 0.02, release - 0.03);
-            gestures.push(Gesture::new(t0 - 0.01, bar_off, 0.015, 0.015, 6.0, Targets::default()).label("voiced closure"));
-            // The closed-mouth voice-bar filter belongs to the closure, not the release: stop
-            // filtering for the last 30 ms so the release keeps its high-frequency burst.
-            gestures.push(Gesture::new(bar_off, release, 0.01, 0.01, 6.0, Targets::default()).label("bar off"));
-        }
-        // A closed velar stop is acoustically quiet; gate its turbulent sources until shortly
-        // before the release. Otherwise the still-open velar gap turns the open glottis (k) or the
-        // glottis noise source into a pre-release hiss. The release burst is outside this label.
-        if def.place == "velar" && matches!(def.manner, Manner::Stop | Manner::Affricate) {
-            let quiet_end = if def.manner == Manner::Affricate { t0 + dur * AFFRICATE_CLOSURE } else { js_max(t0, release_t - 0.015) };
-            gestures.push(Gesture::new(t0 - 0.01, quiet_end, 0.01, 0.01, 6.0, Targets::default()).label("quiet closure"));
+            gestures.push(Gesture::new(t0 + 0.01, js_max(t0 + 0.02, release - 0.03), 0.015, 0.015, 6.0, Targets::default()).label("voiced closure"));
         }
         // nasality: the velum lowers in anticipation (into the preceding vowel, as in English). The
         // port opens about 37 ms before the span and seals about 29 ms after it, as its lag isn't
@@ -1033,12 +1022,11 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
                         (true, Some(v)) if v < ramp_vot => (0.10, js_max(0.010, 0.045 * (v / ramp_vot))),
                         _ => (0.25, 0.045),
                     };
-                    // The tip closes more slowly than the lips. With the glottis opening from
-                    // early in the closure, the still-open alveolar/dental gap acts as a jet source
-                    // on the incisors: a short loud hiss before t/t̪ that is not aspiration. Keep
-                    // the glottis closed until the release for these places; the aspiration gesture
-                    // below then opens it as the closure lets go. (The velar k is handled by the
-                    // quiet-closure noise gate above, without changing its pressure or VOT.)
+                    // The tip closes more slowly than the lips or dorsum. With the glottis opening
+                    // from early in the closure, the still-open alveolar/dental gap acts as a jet
+                    // source on the incisors: a short loud hiss before every t/t̪ that is not
+                    // aspiration. Keep the glottis closed until the release for those two places;
+                    // the aspiration gesture below then opens it as the closure lets go.
                     if def.manner == Manner::Stop && matches!(def.place, "alveolar" | "dental") {
                         let close_at = js_max(t0 + 0.005, release_t - 0.012);
                         gestures.push(Gesture::new(t0 - 0.01, close_at, 0.02, 0.012, 6.0, one(ControlKey::CLOSURE, 1.0)).label("silent closure"));
