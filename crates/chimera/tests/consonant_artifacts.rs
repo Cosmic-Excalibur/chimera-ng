@@ -72,6 +72,25 @@ fn fading_sounds_do_not_buzz_at_the_control_rate() {
     }
 }
 
+/// A velar stop at the very start of an utterance used to begin its voice-bar cavity expansion while
+/// the tongue was still finding the soft palate; that pulled air through the closing velar gap and
+/// made a high-frequency knock at the closure onset. The expansion is now eased in for that one
+/// position, so the onset stays well under the vowel.
+#[test]
+fn an_initial_g_does_not_knock_at_its_closure() {
+    for (body, name, f0) in VOICES {
+        let options = PlanOptions { body: name.into(), t0: 0.05, f0: Some(f0), english_speech: true, ..Default::default() };
+        let plan = plan_utterance(&tokenize_ipa("gɑ"), &options);
+        let g = plan.segments[0].clone();
+        let vowel = plan.segments[1].clone();
+        let (_plan, out) = render(plan, body, f0);
+        let onset = peak(&out, idx(g.t0 - 0.01), idx(g.t0 + 0.015));
+        let vowel_peak = peak(&out, idx(vowel.t0 + 0.05), idx(vowel.t0 + 0.15));
+        println!("{name}: initial g onset {onset:.3}, vowel {vowel_peak:.3}");
+        assert!(onset < 0.8 * vowel_peak, "{name}: the initial g knocks at {onset:.3} against a {vowel_peak:.3} vowel");
+    }
+}
+
 #[test]
 fn the_p_of_sharp_does_not_pop() {
     // "sharp tree": the lips close for /p/, then the tongue seals for /t/ while still moving and

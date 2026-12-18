@@ -64,6 +64,22 @@ fn info(s: &Segment) -> SegInfo {
     }
 }
 
+/// The tongue body of a velar stop is the soft palate's own closure. A following nasal used to
+/// start lowering the velum 20 ms before the stop ended, so the two contacts fought and the
+/// velar-nasal join produced a thump. The velum now waits for a short clearance after the release.
+#[test]
+fn a_nasal_after_a_velar_stop_waits_for_the_clearance() {
+    let plan = plan_utterance(
+        &tokenize_ipa("gɑg mɑ"),
+        &PlanOptions { body: "male".into(), t0: 0.05, f0: Some(112.0), ..Default::default() },
+    );
+    let g = plan.segments.iter().filter(|s| s.ipa == "g").nth(1).unwrap();
+    let m = plan.segments.iter().find(|s| s.ipa == "m").unwrap();
+    let velum = plan.gestures.iter().find(|g| g.label_str() == "velum").unwrap();
+    assert!(velum.t0 > g.t1, "the velum starts at {:.3}, before the g release at {:.3}", velum.t0, g.t1);
+    assert!(velum.t0 >= m.t0 + 0.015, "the velum starts {:.1} ms after the nasal span", (velum.t0 - m.t0) * 1000.0);
+}
+
 #[test]
 fn a_vowel_and_its_coda_r_share_the_vowels_span() {
     // /l/ takes the same inherent duration and the same context rules as /ɹ/, and no nucleus

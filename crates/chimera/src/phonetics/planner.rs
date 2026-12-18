@@ -939,7 +939,12 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
             let release = if def.manner == Manner::Affricate { t0 + dur * AFFRICATE_CLOSURE } else { release_t };
             // Expand only once the closure is seating and stop before the release: drawing air
             // through a still-open (or just-opening) closure is a noise source at both edges.
-            gestures.push(Gesture::new(t0 + 0.01, js_max(t0 + 0.02, release - 0.03), 0.015, 0.015, 6.0, Targets::default()).label("voiced closure"));
+            // At the start of an utterance there is no preceding vowel to mask the onset of the
+            // cavity expansion; a fast expansion pull is heard as a velar knock. Ease the initial
+            // velar closure in over a longer ramp; medial g keeps the normal timing.
+            let initial_velar = def.place == "velar" && i == 0;
+            let label = if initial_velar { "voiced closure initial" } else { "voiced closure" };
+            gestures.push(Gesture::new(t0 + 0.01, js_max(t0 + 0.02, release - 0.03), 0.015, 0.015, 6.0, Targets::default()).label(label));
         }
         // nasality: the velum lowers in anticipation (into the preceding vowel, as in English). The
         // port opens about 37 ms before the span and seals about 29 ms after it, as its lag isn't
@@ -952,7 +957,12 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
             // the mouth stays closed on a final coda, but the velum seals at the coda's end as
             // usual: the nasal murmur stops there instead of humming through the whole hold
             let seal = if before_voiced_stop { t1 - 0.005 } else { t1 - 0.02 };
-            gestures.push(Gesture::new(t0 - 0.02, seal, 0.05, 0.03, 4.0, one(ArticKey::Velum, 0.45)).label("velum"));
+            // The velar stop's tongue body is resting against the soft palate. Lowering the velum
+            // at the stop release makes the two contacts clash and produces a thump. Leave a
+            // short clearance after the velar release before the nasal murmur opens.
+            let after_velar_stop = prev_seg.and_then(|p| p.def.as_ref()).is_some_and(|d| d.place == "velar" && matches!(d.manner, Manner::Stop | Manner::Affricate));
+            let start = if after_velar_stop { js_min(t0 + 0.02, seal - 0.005) } else { t0 - 0.02 };
+            gestures.push(Gesture::new(start, seal, 0.05, 0.03, 4.0, one(ArticKey::Velum, 0.45)).label("velum"));
         }
         // phonation
         let k2 = 1.0; // abduction is body-scaled in the voice

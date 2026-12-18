@@ -618,9 +618,10 @@ impl HumanVoice {
         }
         let velum_open = self.airway.net.port_area[self.airway.velum_port] > 0.05;
         let adducted = self.glottis.params.abduction < 0.05 && self.glottis.params.closure < 0.5;
-        let voiced_closure = self.score.active_at(self.clock).any(|g| g.label_str() == "voiced closure");
+        let initial_voiced_closure = self.score.active_at(self.clock).any(|g| g.label_str() == "voiced closure initial");
+        let voiced_closure = initial_voiced_closure || self.score.active_at(self.clock).any(|g| g.label_str() == "voiced closure");
         let target = if self.gate > 0.05 && voiced_closure && adducted && !velum_open && min_area < 0.02 { VOICED_CLOSURE_EXPANSION } else { 0.0 };
-        let coef = 1.0 - exp(-dt / 0.012);
+        let coef = 1.0 - exp(-dt / if initial_voiced_closure { 0.05 } else { 0.012 });
         self.cavity_sink += (target - self.cavity_sink) * coef;
         let bar_target = if self.gate > 0.05 && !velum_open && min_area < 0.12 && self.glottis.voicing > 0.05 { 1.0 } else { 0.0 };
         let bar_tau = if bar_target > self.bar_gate { 0.004 } else { 0.008 };
