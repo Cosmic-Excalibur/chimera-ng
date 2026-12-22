@@ -23,6 +23,26 @@ fn voiced_and_unaspirated_voiceless_stops_differ() {
     assert!(!t.gestures.iter().any(|g| g.label_str() == "aspiration"));
 }
 
+/// A Chinese unaspirated p used to clamp the glottis shut for its closure. Under the closed lips
+/// that trapped the jaw compression as a pressure thump and an extra vowel-like release. It now
+/// keeps a quiet glottal opening through the closure and closes it by the release (still VOT 0).
+#[test]
+fn an_unaspirated_p_keeps_a_quiet_glottal_opening() {
+    use chimera::control::score::ControlKey;
+    use chimera::phonetics::tone_ipa::{ToneOptions, plan_tone_speech};
+    let plan = plan_tone_speech("a pi", &ToneOptions { body: BodyMix::MALE, ..Default::default() }).plan;
+    let p = plan.segments.iter().find(|s| s.ipa == "p").expect("p");
+    let closure = plan.gestures.iter().find(|g| g.label_str() == "voiceless closure").expect("voiceless closure");
+    let abduction = closure.targets.0[ControlKey::ABDUCTION.index()];
+    assert!(abduction > 0.2, "the unaspirated p closes the glottis fully ({abduction})");
+    assert!(closure.end() <= p.t1 + 1e-9, "closure {} vs release {}", closure.end(), p.t1);
+    assert!(!plan.gestures.iter().any(|g| g.label_str() == "aspiration"), "p has an aspirated release");
+    // The ordinary a-pa context keeps the closed closure: only the large jaw jump vents.
+    let normal = plan_tone_speech("a pa", &ToneOptions { body: BodyMix::MALE, ..Default::default() }).plan;
+    let n = normal.gestures.iter().find(|g| g.label_str() == "voiceless closure").expect("normal voiceless closure");
+    assert!(n.targets.0[ControlKey::CLOSURE.index()] > 0.5, "a pa lost its closed voiceless closure");
+}
+
 #[test]
 fn chinese_ta_still_differs_from_da() {
     use chimera::phonetics::tone_ipa::{ToneOptions, plan_tone_speech};

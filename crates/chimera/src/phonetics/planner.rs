@@ -723,19 +723,6 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
     // short ramps. The engine's vowel targets are a strength-weighted mean, so the cosine ramps
     // of a run sum to one: the tract is always on its way to the next vowel, with no hand-over.
     let smooth_runs = o.vowel_transitions == Some(true);
-    // A vowel's gesture starts before its span so the tongue can coarticulate through the
-    // consonant. After a fully open vowel, a large jaw/tongue move (a -> i/u) under a closed
-    // bilabial stop compresses the trapped air and the lips start to give/leak before release
-    // (tone speech's long vowels make this worst, but the same overlap is audible in IPA too).
-    // Defer that large transition to the stop release by dropping its anticipatory ramp.
-    let defer_jaw_across_stop = |i: usize| -> bool {
-        if i == 0 { return false; }
-        let Some(stop) = segs[i - 1].def.as_ref() else { return false; };
-        if !matches!(stop.manner, Manner::Stop | Manner::Affricate) || stop.place != "bilabial" { return false; }
-        let Some(cur) = segs[i].vowel.as_ref().and_then(|v| v.get(ArticKey::Jaw)) else { return false; };
-        let Some(prev) = segs[..i - 1].iter().rev().find_map(|s| s.vowel.as_ref().and_then(|v| v.get(ArticKey::Jaw))) else { return false; };
-        (cur - prev).abs() > 0.5
-    };
     let v_idx: SmallVec<[usize; INLINE_SEGMENTS]> = segs.iter().enumerate().filter(|(_, s)| s.vowel.is_some()).map(|(i, _)| i).collect();
     let mut vi = 0;
     while vi < v_idx.len() {
@@ -759,13 +746,7 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
                     (
                         times[i].t0,
                         centers[0],
-                        if defer_jaw_across_stop(i) {
-                            0.0
-                        } else if i > 0 && segs[i - 1].vowel.is_some() && segs[i - 1].word_end {
-                            0.005
-                        } else {
-                            js_max(0.03, 0.75 * (times[i].t0 - prev)) + 0.01
-                        },
+                        if i > 0 && segs[i - 1].vowel.is_some() && segs[i - 1].word_end { 0.005 } else { js_max(0.03, 0.75 * (times[i].t0 - prev)) + 0.01 },
                         centers[1] - centers[0],
                     )
                 } else if j + 1 == n {
@@ -806,24 +787,8 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
         if smooth_vowels && i + 1 < segs.len() && segs[i + 1].vowel.is_some() && segs[i + 1].glide.is_some() {
             r_out = js_max(0.01, times[i + 1].t1 - times[i + 1].t0);
         }
-        if defer_jaw_across_stop(i) {
-            r_in = 0.0;
-        }
         gestures.push(Gesture::new(times[i].t0, times[i].t1, r_in, r_out, 1.0, artic_targets(segs[i].vowel.as_ref().unwrap())).label(segs[i].ipa));
         vi += 1;
-    }
-    // A bilabial stop after a vowel cannot use that vowel's tongue/jaw release as its own closure
-    // posture: letting the open vowel fall to rest under the sealed lips raises the oral pressure
-    // and makes the lips give. Hold the preceding vowel posture through the closure; the large
-    // transition then starts at the release with the following vowel.
-    for i in 0..segs.len() {
-        if !defer_jaw_across_stop(i) { continue; }
-        let Some(prev_idx) = segs[..i - 1].iter().enumerate().rev().find_map(|(j, s)| s.vowel.as_ref().map(|_| j)) else { continue; };
-        let hold_until = times[i].t0;
-        if let Some(g) = gestures.iter_mut().rev().find(|g| g.label_str() == segs[prev_idx].ipa && g.t1 <= times[prev_idx].t1 + 0.02 && g.t1 > times[prev_idx].t0) {
-            g.t1 = g.t1.max(hold_until);
-            g.ramp_out = 0.01;
-        }
     }
     // utterance-initial/final consonants: lend them the nearest vowel's body posture
     // ---- consonant gestures
@@ -1042,11 +1007,26 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
                         gestures.push(g);
                     } else {
                         // The closure itself must be voiceless, or d and t become the same
-                        // sound; hold the glottis closed through the closure instead of merely
-                        // opening it, so air cannot hiss through the closing tip gap while the
-                        // burst keeps its VOT of zero.
-                        let close_at = js_max(t0 + 0.005, release_t - 0.012);
-                        gestures.push(Gesture::new(t0 - 0.008, close_at, 0.018, 0.012, 6.0, one(ControlKey::CLOSURE, 1.0)).label("voiceless closure"));
+                        // sound. Hold the glottis closed through the closure for the usual
+                        // case, so air cannot hiss through the closing tip gap while the burst
+                        // keeps its VOT of zero. One exception: a bilabial stop between vowels
+                        // whose jaw targets are far apart (a-p-i, a-p-u, i-p-a). With the lips
+                        // sealed, raising the jaw compresses the trapped air; a closed glottis
+                        // leaves that as a pressure thump and an extra vowel-like release. Keep
+                        // a quiet glottal opening through this closure instead, closing it at
+                        // the release — still no aspiration after the burst.
+                        let bilabial_jaw_jump = def.place == "bilabial" && {
+                            let next = segs.get(i + 1).and_then(|s| s.vowel.as_ref()).and_then(|v| v.get(ArticKey::Jaw));
+                            let prev = segs[..i].iter().rev().find_map(|s| s.vowel.as_ref().and_then(|v| v.get(ArticKey::Jaw)));
+                            matches!((next, prev), (Some(n), Some(p)) if (n - p).abs() > 0.5)
+                        };
+                        if bilabial_jaw_jump {
+                            let close_at = js_max(t0 + 0.005, release_t - 0.020);
+                            gestures.push(Gesture::new(t0 - 0.010, close_at, 0.030, 0.020, 6.0, one(ControlKey::ABDUCTION, 0.36)).label("voiceless closure"));
+                        } else {
+                            let close_at = js_max(t0 + 0.005, release_t - 0.012);
+                            gestures.push(Gesture::new(t0 - 0.008, close_at, 0.018, 0.012, 6.0, one(ControlKey::CLOSURE, 1.0)).label("voiceless closure"));
+                        }
                         voiced_again = t1;
                     }
                 } else {
