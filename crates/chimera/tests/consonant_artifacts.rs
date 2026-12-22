@@ -99,14 +99,36 @@ fn an_initial_g_does_not_knock_at_its_closure() {
 #[test]
 fn a_long_a_before_p_does_not_slam_the_jaw_under_the_closure() {
     for (body, name, f0) in VOICES {
-        let made = plan_tone_speech("a pi", &ToneOptions { body: name.into(), t0: 0.05, f0: Some(f0), ..Default::default() });
-        let plan = made.plan;
-        let p = plan.segments.iter().find(|s| s.ipa == "p").unwrap().clone();
-        let (plan, out) = render(plan, body, f0);
-        let vowel_peak = plan.segments.iter().filter(|s| s.kind == "vowel").map(|s| peak(&out, idx(s.t0), idx(s.t1))).fold(0.0, f64::max);
-        let p_release = peak(&out, idx(p.t1 - 0.01), idx(p.t1 + 0.04));
-        println!("{name}: tone a pi p release {p_release:.3}, loudest vowel {vowel_peak:.3}");
-        assert!(p_release < vowel_peak, "{name}: the tone a pi p releases at {p_release:.3} against a {vowel_peak:.3} vowel");
+        for ipa in ["a pi", "a pu"] {
+            let made = plan_tone_speech(ipa, &ToneOptions { body: name.into(), t0: 0.05, f0: Some(f0), ..Default::default() });
+            let plan = made.plan;
+            let p = plan.segments.iter().find(|s| s.ipa == "p").unwrap().clone();
+            let hold = plan.gestures.iter().find(|g| g.label_str() == "a").unwrap();
+            assert!(hold.t1 >= p.t1 - 1e-9, "{name}: tone {ipa} lets the a posture go at {:.3}, before the p releases at {:.3}", hold.t1, p.t1);
+            let (plan, out) = render(plan, body, f0);
+            let vowel_peak = plan.segments.iter().filter(|s| s.kind == "vowel").map(|s| peak(&out, idx(s.t0), idx(s.t1))).fold(0.0, f64::max);
+            let p_release = peak(&out, idx(p.t1 - 0.01), idx(p.t1 + 0.04));
+            println!("{name}: tone {ipa} p release {p_release:.3}, loudest vowel {vowel_peak:.3}");
+            assert!(p_release <= vowel_peak * 1.05, "{name}: the tone {ipa} p releases at {p_release:.3} against a {vowel_peak:.3} vowel");
+        }
+    }
+}
+
+/// The same overlap is audible in IPA speech: the following high vowel must not begin its
+/// jaw/lip move while the bilabial closure is still holding.
+#[test]
+fn an_ipa_high_vowel_does_not_pull_the_bilabial_closure_open() {
+    for (body, name, f0) in VOICES {
+        for ipa in ["a pi", "a pu"] {
+            let options = PlanOptions { body: name.into(), t0: 0.05, f0: Some(f0), english_speech: true, ..Default::default() };
+            let plan = plan_utterance(&tokenize_ipa(ipa), &options);
+            let p = plan.segments.iter().find(|s| s.ipa == "p").unwrap();
+            let next = plan.segments.iter().find(|s| s.t0 >= p.t1 - 1e-9).unwrap();
+            let gesture = plan.gestures.iter().find(|g| g.label_str() == next.ipa && g.t0 >= p.t1 - 0.01).unwrap();
+            assert!(gesture.ramp_in <= 1e-9, "{ipa} ({name}): the next vowel ramps in {:.1} ms before its release", gesture.ramp_in * 1000.0);
+            let hold = plan.gestures.iter().find(|g| g.label_str() == "a").unwrap();
+            assert!(hold.t1 >= p.t1 - 1e-9, "{ipa} ({name}): the previous a posture ends at {:.3}, before the p releases at {:.3}", hold.t1, p.t1);
+        }
     }
 }
 

@@ -724,13 +724,14 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
     // of a run sum to one: the tract is always on its way to the next vowel, with no hand-over.
     let smooth_runs = o.vowel_transitions == Some(true);
     // A vowel's gesture starts before its span so the tongue can coarticulate through the
-    // consonant. With a long, open preceding vowel a large jaw/tongue move (a -> i) under a closed
-    // stop compresses the trapped air into a thump (tone speech's long vowels make this worst).
+    // consonant. After a fully open vowel, a large jaw/tongue move (a -> i/u) under a closed
+    // bilabial stop compresses the trapped air and the lips start to give/leak before release
+    // (tone speech's long vowels make this worst, but the same overlap is audible in IPA too).
     // Defer that large transition to the stop release by dropping its anticipatory ramp.
     let defer_jaw_across_stop = |i: usize| -> bool {
-        if !o.tone_speech || i == 0 { return false; }
+        if i == 0 { return false; }
         let Some(stop) = segs[i - 1].def.as_ref() else { return false; };
-        if !matches!(stop.manner, Manner::Stop | Manner::Affricate) { return false; }
+        if !matches!(stop.manner, Manner::Stop | Manner::Affricate) || stop.place != "bilabial" { return false; }
         let Some(cur) = segs[i].vowel.as_ref().and_then(|v| v.get(ArticKey::Jaw)) else { return false; };
         let Some(prev) = segs[..i - 1].iter().rev().find_map(|s| s.vowel.as_ref().and_then(|v| v.get(ArticKey::Jaw))) else { return false; };
         (cur - prev).abs() > 0.5
@@ -810,6 +811,19 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
         }
         gestures.push(Gesture::new(times[i].t0, times[i].t1, r_in, r_out, 1.0, artic_targets(segs[i].vowel.as_ref().unwrap())).label(segs[i].ipa));
         vi += 1;
+    }
+    // A bilabial stop after a vowel cannot use that vowel's tongue/jaw release as its own closure
+    // posture: letting the open vowel fall to rest under the sealed lips raises the oral pressure
+    // and makes the lips give. Hold the preceding vowel posture through the closure; the large
+    // transition then starts at the release with the following vowel.
+    for i in 0..segs.len() {
+        if !defer_jaw_across_stop(i) { continue; }
+        let Some(prev_idx) = segs[..i - 1].iter().enumerate().rev().find_map(|(j, s)| s.vowel.as_ref().map(|_| j)) else { continue; };
+        let hold_until = times[i].t0;
+        if let Some(g) = gestures.iter_mut().rev().find(|g| g.label_str() == segs[prev_idx].ipa && g.t1 <= times[prev_idx].t1 + 0.02 && g.t1 > times[prev_idx].t0) {
+            g.t1 = g.t1.max(hold_until);
+            g.ramp_out = 0.01;
+        }
     }
     // utterance-initial/final consonants: lend them the nearest vowel's body posture
     // ---- consonant gestures
