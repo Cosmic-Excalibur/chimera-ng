@@ -723,6 +723,18 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
     // short ramps. The engine's vowel targets are a strength-weighted mean, so the cosine ramps
     // of a run sum to one: the tract is always on its way to the next vowel, with no hand-over.
     let smooth_runs = o.vowel_transitions == Some(true);
+    // A vowel's gesture starts before its span so the tongue can coarticulate through the
+    // consonant. With a long, open preceding vowel a large jaw/tongue move (a -> i) under a closed
+    // stop compresses the trapped air into a thump (tone speech's long vowels make this worst).
+    // Defer that large transition to the stop release by dropping its anticipatory ramp.
+    let defer_jaw_across_stop = |i: usize| -> bool {
+        if !o.tone_speech || i == 0 { return false; }
+        let Some(stop) = segs[i - 1].def.as_ref() else { return false; };
+        if !matches!(stop.manner, Manner::Stop | Manner::Affricate) { return false; }
+        let Some(cur) = segs[i].vowel.as_ref().and_then(|v| v.get(ArticKey::Jaw)) else { return false; };
+        let Some(prev) = segs[..i - 1].iter().rev().find_map(|s| s.vowel.as_ref().and_then(|v| v.get(ArticKey::Jaw))) else { return false; };
+        (cur - prev).abs() > 0.5
+    };
     let v_idx: SmallVec<[usize; INLINE_SEGMENTS]> = segs.iter().enumerate().filter(|(_, s)| s.vowel.is_some()).map(|(i, _)| i).collect();
     let mut vi = 0;
     while vi < v_idx.len() {
@@ -746,7 +758,13 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
                     (
                         times[i].t0,
                         centers[0],
-                        if i > 0 && segs[i - 1].vowel.is_some() && segs[i - 1].word_end { 0.005 } else { js_max(0.03, 0.75 * (times[i].t0 - prev)) + 0.01 },
+                        if defer_jaw_across_stop(i) {
+                            0.0
+                        } else if i > 0 && segs[i - 1].vowel.is_some() && segs[i - 1].word_end {
+                            0.005
+                        } else {
+                            js_max(0.03, 0.75 * (times[i].t0 - prev)) + 0.01
+                        },
                         centers[1] - centers[0],
                     )
                 } else if j + 1 == n {
@@ -786,6 +804,9 @@ pub fn plan_timed<'a>(input: impl Iterator<Item = TimedSegment<'a>>, o: &PlanOpt
         }
         if smooth_vowels && i + 1 < segs.len() && segs[i + 1].vowel.is_some() && segs[i + 1].glide.is_some() {
             r_out = js_max(0.01, times[i + 1].t1 - times[i + 1].t0);
+        }
+        if defer_jaw_across_stop(i) {
+            r_in = 0.0;
         }
         gestures.push(Gesture::new(times[i].t0, times[i].t1, r_in, r_out, 1.0, artic_targets(segs[i].vowel.as_ref().unwrap())).label(segs[i].ipa));
         vi += 1;

@@ -6,6 +6,7 @@ use chimera::phonetics::Plan;
 use chimera::phonetics::english::EnglishG2P;
 use chimera::phonetics::ipa::tokenize_ipa;
 use chimera::phonetics::planner::{PhraseInput, PlanOptions, plan_phrases, plan_utterance};
+use chimera::phonetics::tone_ipa::{ToneOptions, plan_tone_speech};
 use chimera::voice::human_voice::{HumanVoice, SourcePatch};
 
 const FS: f64 = 48000.0;
@@ -88,6 +89,24 @@ fn an_initial_g_does_not_knock_at_its_closure() {
         let vowel_peak = peak(&out, idx(vowel.t0 + 0.05), idx(vowel.t0 + 0.15));
         println!("{name}: initial g onset {onset:.3}, vowel {vowel_peak:.3}");
         assert!(onset < 0.8 * vowel_peak, "{name}: the initial g knocks at {onset:.3} against a {vowel_peak:.3} vowel");
+    }
+}
+
+/// In tone speech the long /a/ opens the jaw fully before the bilabial closure; the following
+/// /i/ gesture used to start its jaw-raising ramp under that closure, compressing the trapped air
+/// and making the p's release a slam (0.38 against a 0.28 vowel). The large a -> i transition now
+/// starts at the stop release.
+#[test]
+fn a_long_a_before_p_does_not_slam_the_jaw_under_the_closure() {
+    for (body, name, f0) in VOICES {
+        let made = plan_tone_speech("a pi", &ToneOptions { body: name.into(), t0: 0.05, f0: Some(f0), ..Default::default() });
+        let plan = made.plan;
+        let p = plan.segments.iter().find(|s| s.ipa == "p").unwrap().clone();
+        let (plan, out) = render(plan, body, f0);
+        let vowel_peak = plan.segments.iter().filter(|s| s.kind == "vowel").map(|s| peak(&out, idx(s.t0), idx(s.t1))).fold(0.0, f64::max);
+        let p_release = peak(&out, idx(p.t1 - 0.01), idx(p.t1 + 0.04));
+        println!("{name}: tone a pi p release {p_release:.3}, loudest vowel {vowel_peak:.3}");
+        assert!(p_release < vowel_peak, "{name}: the tone a pi p releases at {p_release:.3} against a {vowel_peak:.3} vowel");
     }
 }
 
